@@ -1,0 +1,24 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import card %}
+{% block content %}
+<p class="crumbs"><a href="/">Home</a> / {% if category %}<a href="/products?category={{ category }}">{{ category | capitalize | replace('-', ' ') }}</a>{% else %}All products{% endif %}</p>
+<div class="catalog">
+  <form class="filters" method="get" action="/products">
+    {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+    <h3>Brand</h3>
+    <select name="brand"><option value="">Any brand</option>{% for b in brands %}<option{% if b == brand %} selected{% endif %}>{{ b }}</option>{% endfor %}</select>
+    <h3>Price</h3>
+    <div class="row2"><input type="number" name="price[min]" min="0" placeholder="Min $" value="{{ min if min != null }}"><input type="number" name="price[max]" min="0" placeholder="Max $" value="{{ max if max != null }}"></div>
+    <h3>Sort by</h3>
+    <select name="sort">
+      {% for k, label in {'relevance': 'Most popular', 'rating': 'Best rated', 'price-asc': 'Price: low to high', 'price-desc': 'Price: high to low', 'newest': 'Newest'} %}<option value="{{ k }}"{% if sort == k %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn small">Apply</button>
+  </form>
+  <section>
+    <p class="muted">{{ total }} product{{ 's' if total != 1 }}</p>
+    <div class="grid">{% for p in items %}{{ card(p) }}{% else %}<p>No products match these filters.</p>{% endfor %}</div>
+    {% if pages > 1 %}<nav class="pager">{% for n in range(1, pages + 1) %}<a href="?{% if category %}category={{ category }}&amp;{% endif %}sort={{ sort }}&amp;page={{ n }}"{% if n == page %} class="on"{% endif %}>{{ n }}</a>{% endfor %}</nav>{% endif %}
+  </section>
+</div>
+{% endblock %}

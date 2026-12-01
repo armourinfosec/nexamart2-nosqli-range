@@ -1,0 +1,85 @@
+# OPR-02: The staff discount. Lab data for the NoSQLi Range academy.
+id: OPR-02
+order: 2
+title: The staff discount
+category: operator
+difficulty: Beginner
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-20]
+summary: The cart's discount-code box looks a code up with a query that a form field can turn into an operator.
+scenario: >-
+  NexaMart2 employees get 40% off with an internal discount code that is never published. Customers enter discount
+  codes in the cart. The public codes are listed on the Deals page.
+objective: Place an order from a customer account with the internal staff discount applied.
+application:
+  feature: Cart discount codes and checkout
+  route: POST /cart/coupon
+  vulnerable_parameter: code (form field, urlencoded with the extended parser)
+  other_parameters: []
+  query_context: Equality value in the findOne() coupon lookup; checkout then trusts the coupon on the cart
+  start: /cart
+query:
+  vulnerable: |-
+    db.coupons.findOne({ code: { $nin: ["WELCOME10", "FREESHIP26", "HOME15", "AUDIO20", "AUTUMN25", "VIPGOLD30", "VIPLOYAL20"] },
+                         active: true, validUntil: { $gt: ISODate("…") } })
+  secure: |-
+    db.coupons.findOne({ code: { $eq: "<CODE>" }, active: true, validUntil: { $gt: ISODate("…") },
+                         audience: { $in: ["public"] } })
+learning_objectives:
+  - Use $ne and $nin to steer which document a findOne() returns.
+  - See that a secret code is not an access control.
+  - Understand why the fix needs both a type check and an audience check.
+prerequisites:
+  - OPR-01.
+accounts:
+  - {username: jordan.blake@example.net, password: Jordan-Shops-2026, role: Customer (you)}
+completion:
+  rule: order_paid_with
+  condition: An order placed by a customer account carries the internal staff coupon.
+  evidence: The shop reports the order it stored; the validator reads that order and compares its coupon with the staff coupon, whose code is random per reset.
+reset:
+  procedure: >-
+    Rebuilds nm2_lab_opr02 from the seed with a new random staff code (NM2STAFF- plus six characters). Your progress
+    is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/cart.js (region NM2:OPR-02 secure, findCoupon and couponAllowedAtCheckout)
+  summary: >-
+    The code must be a 4–32 character string of letters, digits and dashes; it is compared with $eq and the coupon's
+    audience must be one the buyer belongs to, again at checkout.
+code:
+  region: NM2:OPR-02
+  vulnerable: services/shop/src/vulnerable/opr02-coupon.js
+  secure: services/shop/src/features/cart.js
+source_to_sink:
+  - "Source: code in the form body of POST /cart/coupon."
+  - "Parsing: express.urlencoded({extended: true}) turns code[$nin][]=A&code[$nin][]=B into { $nin: ['A', 'B'] }."
+  - "Sink: db.coupons.findOne({ code: <code>, active: true, validUntil: … })."
+  - "Observed: the cart shows which code was applied; checkout stores the order with that coupon."
+root_cause: >-
+  An operator object reaches the equality position of the lookup, and the only thing protecting staff coupons is the
+  secrecy of their code: neither the lookup nor checkout checks who may use a coupon.
+remediation:
+  - Validate the code as a string of the expected shape before the query.
+  - Compare with $eq and filter by the coupon audiences the signed-in buyer belongs to.
+  - Re-check the coupon against the buyer at checkout, not only when it is applied.
+hints:
+  - Apply a public code from the Deals page and read the message the cart shows.
+  - What would code[$ne]=x match? Which coupon does a findOne() return first?
+  - MongoDB's $nin takes a list. Exclude each code you have already seen.
+solution:
+  walkthrough:
+    - text: Sign in as Jordan Blake, add any product to the cart and open the cart.
+    - text: 'Intercept the discount-code form and send:'
+      code: code[$ne]=x
+    - text: The cart says "WELCOME10 applied". Remove it, then exclude what you have seen with $nin and repeat. After the two VIP codes the cart shows the internal one.
+      code: code[$nin][]=WELCOME10&code[$nin][]=FREESHIP26&code[$nin][]=HOME15&code[$nin][]=AUDIO20&code[$nin][]=AUTUMN25&code[$nin][]=VIPGOLD30&code[$nin][]=VIPLOYAL20
+    - text: 'The cart now shows "NM2STAFF-…  applied: Staff discount 40%". Check out; the order is placed with the staff discount and the lab is solved.'
+database_notes: >-
+  findOne() returns the first matching document in the order the query plan reads them (here, insertion order), so
+  $ne and $nin let you walk through documents one by one. An implicit equality on an object value is how MongoDB
+  recognises operators.
+regression_test: tests/e2e/test_labs.py::test_exploit[OPR-02-vulnerable]

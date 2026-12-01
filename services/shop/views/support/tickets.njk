@@ -1,0 +1,10 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import accountNav %}
+{% block content %}
+<div class="acct">{{ accountNav(path) }}<section>
+  <div class="row between"><h1>Support tickets</h1><a class="btn small" href="/support/tickets/new">New ticket</a></div>
+  <table class="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Status</th><th>Opened</th></tr></thead><tbody>
+  {% for t in tickets %}<tr><td><a href="/support/tickets/{{ t.number }}">{{ t.number }}</a></td><td>{{ t.subject }}</td><td>{{ t.status }}</td><td>{{ t.createdAt | date }}</td></tr>{% else %}<tr><td colspan="4">No tickets.</td></tr>{% endfor %}
+  </tbody></table>
+</section></div>
+{% endblock %}

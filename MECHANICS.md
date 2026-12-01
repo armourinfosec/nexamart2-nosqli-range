@@ -1,0 +1,97 @@
+# NexaMart2 NoSQLi Range: numbers that shape how it plays
+
+This is a web training range, not a game. Its "mechanics" are the addresses, lab counts, time limits, sizes and
+secret shapes that decide how the labs behave. There is no original to measure against: every value is a design
+decision from PLAN.md (approved) or a measurement taken while building, and each row names its source.
+`mechanics.json` holds the same values.
+
+## Interfaces and controls
+
+| Value | Setting | Source |
+|---|---|---|
+| Shop (business application) | `http://127.0.0.1:8680` | labs.toml ports; docker-compose.yml (gateway, `${BIND_ADDRESS:-127.0.0.1}`) |
+| Training dashboard (academy) | `http://127.0.0.1:8690` | labs.toml ports; docker-compose.yml |
+| Start / stop and remove | `./nexamart2 up` / `./nexamart2 down` | nexamart2 launcher |
+| Run every test suite | `./nexamart2 test` (throwaway project `nexamart2-nosqli-test`) | nexamart2 launcher |
+| Reset one lab or all | `./nexamart2 reset <LAB-ID>` / `./nexamart2 reset` | nexamart2 launcher, validator reset_cli |
+| Launch ticket validity | 300 s, single use | services/validator/nexamart2_validator/tickets.py |
+| Build switch | cookie `nexamart2_build` (`secure` goes to shop-secure) | services/gateway/nginx.conf |
+| Session lifetime | 8 h | services/shop/src/context.js |
+
+## Labs
+
+| Value | Setting | Source |
+|---|---|---|
+| Labs | 22 | labs/*/lab-manifest.yaml, nexamart2_validator/labs.py |
+| By engine | MongoDB 18 · Redis 2 · CouchDB 2 | manifests (`engine`) |
+| By difficulty | Beginner 5 · Intermediate 10 · Advanced 7 | manifests (`difficulty`) |
+| By category | operator 3 · auth 3 · boolean 2 · blind 2 · json-api 2 · aggregation 3 · second-order 2 · engine 5 | manifests (`category`) |
+| Primary CWE | CWE-943 on every lab (no SQL, so no CWE-89) | manifests (`cwe.primary`) |
+| Server-side JavaScript labs | 3 (BOOL-02, BLIND-02, SEC-01) | services/shop/src/vulnerable/*.js (`usesServerSideJs`) |
+
+## Safety bounds
+
+| Value | Default | Source |
+|---|---|---|
+| maxTimeMS on every lab query | 4000 ms (`LAB_MAX_QUERY_MS`) | docker-compose.yml; PLAN.md §6; probe: maxTimeMS 2000 stopped a 10 s `sleep()` at 2002 ms |
+| Concurrent `$where` queries per session | 2 (`LAB_MAX_JS_QUERIES`), extras get HTTP 429 | services/shop/src/jslimit.js |
+| Watchdog | kills lab operations running ≥ 10 s, checks every 5 s | nexamart2_validator/watchdog.py |
+| Redis Lua busy threshold | 1000 ms; SCRIPT KILL after 2 s, SHUTDOWN NOSAVE if the script wrote | services/redis/redis.conf, watchdog.py |
+| Gateway read timeout | 20 s (shop), 60 s (academy) | services/gateway/nginx.conf |
+| Self-healing | instances in error or stuck preparing > 120 s are re-provisioned every 30 s | nexamart2_validator/provision.py (`heal`) |
+| Gift-card balance checks (patched build) | 10 per minute per session | services/shop/src/features/cart.js |
+| Till PIN lockout | 5 wrong PINs lock for 15 min | services/shop/src/features/pos.js |
+| Email sign-in code | 6 digits, 10 min, 5 attempts | services/shop/src/features/account.js |
+| Reset link | 30 min; 20 chars `[a-z0-9]` stored as is (shipped build) or 32 random bytes stored as SHA-256 (patched build) | account.js |
+
+## Containers and limits
+
+| Service | Memory | CPU | PIDs | Source |
+|---|---|---|---|---|
+| mongo | 1536 MB (WiredTiger cache 0.25 GB, nofile 64000) | 1.0 | 512 | docker-compose.yml; raised from the planned 768 MB after "Too many open files" crashes and a 737 MB peak under test |
+| shop, shop-secure | 256 MB each | 0.75 | 128 | docker-compose.yml |
+| validator | 256 MB | 0.5 | 64 | docker-compose.yml |
+| academy | 192 MB | 0.5 | 64 | docker-compose.yml |
+| docstore (CouchDB) | 384 MB | 0.5 | 256 | docker-compose.yml |
+| redis-search, redis-drops | 64 MB each (`maxmemory 48mb`) | 0.25 | 32 | docker-compose.yml, redis.conf |
+| gateway | 64 MB | 0.25 | 32 | docker-compose.yml |
+| Lab instances kept connected per shop | 5 (least recently used closed) | | | services/shop/src/db.js |
+
+## Seed data (deterministic, `random.Random(20261201)`)
+
+| Collection | Documents | Source |
+|---|---|---|
+| products | 179 (149 published consumer, 10 trade-only, 12 upcoming, 8 archived) | nexamart2_validator/seed.py (measured) |
+| users | 334 (320 customers, 14 staff) | seed.py |
+| orders / order_items | 1389 / 2982 | seed.py |
+| reviews | 700 | seed.py |
+| addresses / inventory | 452 / 1074 | seed.py |
+| coupons / gift cards / licences | 16 / 61 / 335 | seed.py |
+| support tickets / saved searches / report configs | 150 / 60 / 14 | seed.py |
+| audit log entries | 2000 | seed.py |
+| affiliates / commissions / payouts | 20 / 398 / 70 | seed.py |
+| CouchDB Seller Hub documents | 990 (30 sellers) | seed.py `sellerhub_docs()` |
+| Redis search hashes | 171 (every non-archived product) | seed.py `search_rows()` |
+
+## Secrets regenerated on every reset
+
+| Secret | Shape | Source |
+|---|---|---|
+| Administrator password | 24 URL-safe characters | provision.py |
+| Staff coupon | `NM2STAFF-` + 6 of `A–Z 2–9` (no I, O) | provision.py |
+| Corporate gift card | `NM2C-XXXX-XXXX-XXXX` | provision.py |
+| Target licence key | `NXS-XXXX-XXXX-XXXX` | provision.py |
+| Till PIN (mara.quinn) | 6 digits | provision.py |
+| Key-account number | `####-####` | provision.py |
+| Seller API key | `nm2_sk_` + 32 hex | provision.py |
+| Lab database, Redis and CouchDB accounts | 18–24 URL-safe characters | provision.py |
+
+## Tests
+
+| Suite | Tests | Source |
+|---|---|---|
+| End-to-end lab regression (22 labs × benign, exploit vulnerable, exploit secure, reset) | 88 | tests/e2e/test_labs.py (88 passed) |
+| Shop units (node:test) | 27 | services/shop/test/*.test.js (27 passed) |
+| Academy units (pytest) | 131 (130 passed, 1 skipped) | services/academy/tests/test_academy.py |
+| Validator units (pytest) | 8 | services/validator/tests/test_validator.py (8 passed) |
+| All end-to-end tests (labs, business workflows, isolation, branding, manifests) | 119 | tests/e2e (119 passed in the full `./nexamart2 test` run) |

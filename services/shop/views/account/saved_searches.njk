@@ -1,0 +1,21 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import accountNav, csrfField %}
+{% block content %}
+<div class="acct">
+  {{ accountNav(path) }}
+  <section>
+    <h1>Saved searches</h1>
+    {% if error %}<div class="note err" role="alert">{{ error }}</div>{% endif %}
+    <table class="tbl"><thead><tr><th>Name</th><th>Search</th><th>Department</th><th>Max price</th><th>Alerts</th><th></th></tr></thead><tbody>
+    {% for s in searches %}<tr><td>{{ s.name }}</td><td>{{ s.q }}</td><td>{{ s.categoryId }}</td><td>{{ (s.maxPriceCents | money) if s.maxPriceCents else '—' }}</td><td>{{ 'On' if s.alert else 'Off' }}</td>
+      <td><form method="post" action="/account/saved-searches/{{ s._id }}/delete" class="inline">{{ csrfField(csrf) }}<button class="linkish">Delete</button></form></td></tr>
+    {% else %}<tr><td colspan="6">No saved searches yet.</td></tr>{% endfor %}</tbody></table>
+    <form method="post" action="/account/saved-searches" class="panel">{{ csrfField(csrf) }}<h3>Save a search</h3>
+      <div class="row2"><label>Name <input name="name" maxlength="60" required></label><label>Search for <input name="q" maxlength="80" required></label></div>
+      <div class="row2"><label>Department <select name="categoryId">{% for c in categories %}{% if c[0] != 'gift-cards' %}<option value="{{ c[0] }}">{{ c[1] }}</option>{% endif %}{% endfor %}</select></label>
+        <label>Max price ($) <input type="number" name="maxPrice" min="1"></label></div>
+      <label class="check"><input type="checkbox" name="alert" checked> Alert me about new matches</label>
+      <button class="btn small">Save search</button></form>
+  </section>
+</div>
+{% endblock %}

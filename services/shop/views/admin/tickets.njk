@@ -1,0 +1,7 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Support queue</h1>
+<table class="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Priority</th><th>Status</th><th>Opened</th></tr></thead><tbody>
+{% for t in tickets %}<tr><td>{{ t.number }}</td><td>{{ t.subject }}</td><td>{{ t.priority }}</td><td>{{ t.status }}</td><td>{{ t.createdAt | date }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

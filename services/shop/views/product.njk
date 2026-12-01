@@ -1,0 +1,40 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import card, csrfField %}
+{% block content %}
+<p class="crumbs"><a href="/">Home</a> / <a href="/products?category={{ product.categoryId }}">{{ product.categoryId | capitalize | replace('-', ' ') }}</a> / {{ product.name }}</p>
+<div class="pdp">
+  <img class="hero-pic" src="/media/products/{{ product.sku }}.svg?size=hero" alt="" width="420" height="420">
+  <div>
+    <p class="brand">{{ product.brand }}</p>
+    <h1>{{ product.name }}</h1>
+    <p class="rating">{{ product.rating.avg | stars }} {{ product.rating.avg }} · {{ product.rating.count }} reviews</p>
+    <p class="price big">{{ product.priceCents | money }}</p>
+    <p>{{ product.description }}</p>
+    {% if product.audience == 'consumer' %}
+    <form method="post" action="/cart/add" class="buy">{{ csrfField(csrf) }}<input type="hidden" name="sku" value="{{ product.sku }}">
+      <label>Qty <input type="number" name="qty" value="1" min="1" max="10"></label><button class="btn">Add to cart</button></form>
+    {% else %}
+    <p class="note">Available to registered trade customers. Contact our trade desk for pricing on volume orders.</p>
+    {% endif %}
+    <p class="muted small">SKU {{ product.sku }} · Sold and shipped by NexaMart2 · {% if product.digital %}Delivered by email{% else %}2-year warranty{% endif %}</p>
+    {% if not product.digital %}
+    <h3>In-store availability</h3>
+    <table class="tbl compact"><tbody>{% for a in availability %}<tr><td>{{ a.store.name }}</td><td>{% if a.onHand > 5 %}In stock{% elif a.onHand > 0 %}Low stock ({{ a.onHand }}){% else %}Out of stock{% endif %}</td></tr>{% endfor %}</tbody></table>
+    {% endif %}
+  </div>
+</div>
+<h2 class="section" id="reviews">Reviews</h2>
+<div class="reviews">
+  {% for r in reviews %}<article><p class="rating">{{ r.rating | stars }} <b>{{ r.title }}</b></p><p>{{ r.body }}</p><p class="muted small">{{ r.authorName }} · {{ r.createdAt | date }}</p></article>{% else %}<p>No reviews yet.</p>{% endfor %}
+</div>
+{% if user and not isStaff %}
+<form class="panel" method="post" action="/products/{{ product.slug }}/reviews">{{ csrfField(csrf) }}
+  <h3>Write a review</h3>
+  <label>Rating <select name="rating">{% for n in [5,4,3,2,1] %}<option>{{ n }}</option>{% endfor %}</select></label>
+  <label>Title <input name="title" maxlength="120" required></label>
+  <label>Review <textarea name="body" maxlength="2000" rows="3" required></textarea></label>
+  <button class="btn small">Post review</button>
+</form>
+{% endif %}
+{% if related.length %}<h2 class="section">You may also like</h2><div class="grid">{% for p in related %}{{ card(p) }}{% endfor %}</div>{% endif %}
+{% endblock %}

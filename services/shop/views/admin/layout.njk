@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/img/nexamart2-mark.svg">
+  <link rel="stylesheet" href="/static/css/shop.css">
+</head>
+<body class="bo">
+  <header class="bo-top"><a class="logo" href="/admin"><img src="/static/img/nexamart2-mark.svg" alt="" width="28" height="28"><span>NexaMart<b>2</b> <small>Back office</small></span></a>
+    {% if user %}<div class="who">{{ user.name.first }} {{ user.name.last }} · {{ user.team }}
+      <form action="/admin/logout" method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="linkish light">Sign out</button></form></div>{% endif %}
+  </header>
+  <div class="bo-body">
+    {% if user %}
+    <nav class="bo-nav">
+      <a href="/admin"{% if path == '/admin' %} class="on"{% endif %}>Dashboard</a>
+      <a href="/admin/customers"{% if path == '/admin/customers' %} class="on"{% endif %}>Customers</a>
+      <a href="/admin/orders"{% if path == '/admin/orders' %} class="on"{% endif %}>Orders</a>
+      <a href="/admin/products"{% if path == '/admin/products' %} class="on"{% endif %}>Products</a>
+      <a href="/admin/inventory"{% if path == '/admin/inventory' %} class="on"{% endif %}>Inventory</a>
+      <a href="/admin/coupons"{% if path == '/admin/coupons' %} class="on"{% endif %}>Coupons</a>
+      <a href="/admin/reports"{% if path.startsWith('/admin/reports') %} class="on"{% endif %}>Reports</a>
+      <a href="/admin/analytics"{% if path == '/admin/analytics' %} class="on"{% endif %}>Analytics</a>
+      <a href="/admin/tickets"{% if path == '/admin/tickets' %} class="on"{% endif %}>Support queue</a>
+      <a href="/admin/audit"{% if path == '/admin/audit' %} class="on"{% endif %}>Audit log</a>
+      <a href="/admin/staff"{% if path == '/admin/staff' %} class="on"{% endif %}>Staff</a>
+      <a href="/">View store ↗</a>
+    </nav>
+    {% endif %}
+    <main class="bo-main">{% block content %}{% endblock %}</main>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

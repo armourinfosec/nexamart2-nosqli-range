@@ -1,0 +1,73 @@
+# SEC-02: Recommended for you (second-order). Lab data for the NoSQLi Range academy.
+id: SEC-02
+order: 17
+title: Recommended for you
+category: second-order
+difficulty: Advanced
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-116]
+summary: Your saved brand preference is pasted into a JSON text template that becomes the recommendations filter.
+scenario: >-
+  Customers can set a favourite department and brand on their profile. The account page then shows "Recommended for
+  you". Trade-only products, with trade prices, are for registered trade customers only.
+objective: Make "Recommended for you" show trade-only products on Jordan Blake's account.
+application:
+  feature: Profile preferences and recommendations
+  route: POST /account/profile/preferences, then GET /dashboard
+  vulnerable_parameter: favouriteBrand (stored, used later)
+  other_parameters: [favouriteCategory]
+  query_context: A JSON text template parsed into the filter when the account page loads
+  start: /account/profile
+query:
+  vulnerable: |-
+    JSON.parse('{"status":"published","audience":"consumer","categoryId":"kitchen","brand":"", "audience": "trade", "brand": {"$ne": ""}, "status": "published"}')
+    db.products.find({ status: "published", audience: "trade", categoryId: "kitchen", brand: { $ne: "" } }).limit(8)
+  secure: |-
+    db.products.find({ status: "published", audience: "consumer", categoryId: { $eq: "kitchen" }, brand: { $eq: "Aurion" } }).limit(8)
+learning_objectives:
+  - Inject through a JSON string template.
+  - Use JSON.parse's rule that the last duplicate key wins.
+prerequisites:
+  - API-01, SEC-01.
+accounts:
+  - {username: jordan.blake@example.net, password: Jordan-Shops-2026, role: Customer (you)}
+completion:
+  rule: target_documents_returned
+  condition: The recommendations showed at least one trade-only product to a consumer account.
+  evidence: The shop reports the products it recommended; the validator compares them with the trade-only products.
+reset:
+  procedure: Rebuilds nm2_lab_sec02. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/account.js (region NM2:SEC-02 secure, validatePreferences and recommendations)
+  summary: Preferences must be a known department and a known brand when saved, and the filter is built as an object with $eq.
+code:
+  region: NM2:SEC-02
+  vulnerable: services/shop/src/vulnerable/sec02-recommendations.js
+  secure: services/shop/src/features/account.js
+source_to_sink:
+  - "Store: POST /account/profile/preferences keeps favouriteBrand as a string of up to 80 characters."
+  - "Later: GET /dashboard builds '{\"status\":\"published\",\"audience\":\"consumer\",\"categoryId\":\"…\",\"brand\":\"<brand>\"}' and JSON.parse()s it."
+  - "Sink: db.products.find(<parsed filter>)."
+  - "Observed: the Recommended for you grid."
+root_cause: The query document is built as text, so a stored value can change its structure; duplicate keys let it override the server's audience.
+remediation:
+  - Build query documents as objects, never by string concatenation.
+  - Validate preferences against allowlists when they are saved, and use $eq when they are read.
+hints:
+  - The preference is stored as you typed it. Where does it end up?
+  - Your text sits inside a JSON string that ends with "}.
+  - In JSON.parse, a key that appears twice keeps its last value.
+solution:
+  walkthrough:
+    - text: 'Sign in as Jordan Blake. On Profile, set the favourite department to Kitchen and the favourite brand to:'
+      code: '", "audience": "trade", "brand": {"$ne": ""}, "status": "published'
+    - text: 'The last part reuses the template''s closing quote and brace, so the JSON stays valid. Open your account page: the filter is now { status: "published", audience: "trade", categoryId: "kitchen", brand: { $ne: "" } }.'
+    - text: Trade-only kitchen products appear under Recommended for you. The lab is solved.
+database_notes: >-
+  The injected document is ordinary JSON; MongoDB never sees the text. Building the filter as a JavaScript object
+  makes the same input a plain brand name that matches nothing.
+regression_test: tests/e2e/test_labs.py::test_exploit[SEC-02-vulnerable]

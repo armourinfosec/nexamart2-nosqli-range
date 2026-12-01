@@ -1,0 +1,13 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Reports</h1>
+<div class="grid three">
+  <a class="panel link" href="/admin/reports/sales"><h3>Sales by store</h3><p>Units and revenue for your store, grouped the way you need.</p></a>
+  <a class="panel link" href="/admin/inventory"><h3>Inventory</h3><p>Stock on hand and reorder points.</p></a>
+  <a class="panel link" href="/admin/analytics"><h3>Analytics</h3><p>Revenue and order trends.</p></a>
+</div>
+<h2 class="section">Your scheduled reports</h2>
+<table class="tbl"><thead><tr><th>Name</th><th>Report</th><th>Grouped by</th><th>Schedule</th></tr></thead><tbody>
+{% for c in configs %}<tr><td>{{ c.name }}</td><td>{{ c.report }}</td><td>{{ c.groupBy }}</td><td>{{ c.schedule }}</td></tr>{% else %}<tr><td colspan="4">None yet.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

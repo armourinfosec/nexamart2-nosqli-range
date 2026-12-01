@@ -1,0 +1,19 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField, flash %}
+{% block content %}
+<p class="eyebrow">NexaMart2 Partners · {{ affiliate.name if affiliate }}</p>
+<h1>Commission statement</h1>
+{{ flash(message, error) }}
+<form class="filterbar" id="commission-form" data-style="{{ queryStyle }}">
+  <label>Status <select name="status"><option value="approved">Approved</option><option value="pending">Pending</option><option value="paid">Paid</option></select></label>
+  <label>Months <input name="periods" placeholder="2026-09, 2026-10" size="22"></label>
+  <button class="btn small">Show statement</button>
+</form>
+<table class="tbl" id="commission-table"><thead><tr><th>Month</th><th>Orders</th><th>Commission</th></tr></thead><tbody></tbody><tfoot><tr><th>Total</th><th></th><th id="commission-total">—</th></tr></tfoot></table>
+<form method="post" action="/partners/payouts" class="panel row">{{ csrfField(csrf) }}<p>Request a payout of your approved commission to your registered account.</p><button class="btn small">Request payout</button></form>
+<h2 class="section">Payout history</h2>
+<table class="tbl"><thead><tr><th>Requested</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+{% for p in payouts %}<tr><td>{{ p.requestedAt | date }}</td><td>{{ p.amountCents | money }}</td><td>{{ p.status }}</td></tr>{% else %}<tr><td colspan="3">No payouts yet.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}
+{% block scripts %}<script src="/static/js/commissions.js"></script>{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "seller/layout.njk" %}
+{% block seller %}
+<h1>Overview</h1>
+{% if profile %}<p>Seller since {{ profile.since }} · payouts to the account ending {{ profile.bank_last4 }}.</p>{% endif %}
+<h2 class="section">Your listings</h2>
+<table class="tbl"><thead><tr><th>SKU</th><th>Product</th><th>Price</th></tr></thead><tbody>
+{% for l in listings %}<tr><td>{{ l.sku }}</td><td><a href="/products/{{ l.slug }}">{{ l.name }}</a></td><td>{{ l.priceCents | money }}</td></tr>{% else %}<tr><td colspan="3">No live listings.</td></tr>{% endfor %}
+</tbody></table>
+<p class="muted small">Marketplace sellers you may see in reviews include Northwind Pottery (S-1187) and Bluebird Ceramics.</p>
+{% endblock %}

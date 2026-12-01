@@ -1,0 +1,17 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField %}
+{% block content %}
+<div class="auth">
+  <h1>Create an account</h1>
+  {% if error %}<div class="note err" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/account/register" class="panel" id="register-form">{{ csrfField(csrf) }}
+    <div class="row2"><label>First name <input name="first" required maxlength="60"></label><label>Last name <input name="last" required maxlength="60"></label></div>
+    <label>Email address <input type="email" name="email" id="register-email" required autocomplete="email"></label>
+    <p class="small" id="email-status" aria-live="polite"></p>
+    <label>Password <input type="password" name="password" minlength="10" required autocomplete="new-password"></label>
+    <button class="btn block">Create account</button>
+  </form>
+  <p>Already have an account? <a href="/account/login">Sign in</a></p>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/register.js"></script>{% endblock %}

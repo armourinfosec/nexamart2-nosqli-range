@@ -1,0 +1,73 @@
+# CDB-01: Everyone's payouts. Lab data for the NoSQLi Range academy.
+id: CDB-01
+order: 21
+title: Everyone's payouts
+category: engine
+difficulty: Intermediate
+engine: couchdb
+engine_version: CouchDB 3.5.3 (Mango)
+cwe:
+  primary: CWE-943
+  related: [CWE-639]
+summary: Seller Hub's payout table posts a Mango selector that the server merges over the seller id.
+scenario: >-
+  Seller Hub keeps payouts in a CouchDB database. The payout table builds a Mango selector in the browser and posts
+  it, as CouchDB and PouchDB apps often do. {northwind} is another marketplace seller.
+objective: As Copperleaf Home, list {northwind}'s payouts.
+application:
+  feature: Seller Hub payouts (CouchDB Mango)
+  route: POST /seller/api/payouts/search
+  vulnerable_parameter: selector, fields (JSON)
+  other_parameters: []
+  query_context: Mango selector object merged over seller_id; the client chooses the returned fields
+  start: /seller/payouts
+query:
+  vulnerable: |-
+    POST /nm2_sellerhub_cdb01/_find {"selector": {"type": "payout", "seller_id": {"$gt": null}}, "fields": ["_id", "seller_id", "seller_name", "amount", "bank_last4"], "limit": 50}
+  secure: |-
+    POST /nm2_sellerhub_cdb01/_partition/S-1043/_find {"selector": {"type": "payout", "status": {"$eq": "paid"}}, "fields": ["_id", "period", "amount", "status", "reference", "bank_last4"], "limit": 50}
+learning_objectives:
+  - 'Learn CouchDB Mango selectors and collation ({"$gt": null} matches every seller).'
+  - Use the engine's own tenant scope (partitioned queries) as the fix.
+prerequisites:
+  - API-01.
+accounts:
+  - {username: seller@copperleaf.example, password: Copperleaf-2026, role: Seller S-1043 Copperleaf Home (you)}
+completion:
+  rule: target_documents_returned
+  condition: The payout search returned {northwind}'s payouts.
+  evidence: The shop reports the ids of the CouchDB documents it returned; the validator compares them with Northwind Pottery's documents.
+reset:
+  procedure: Deletes and recreates the partitioned CouchDB database nm2_sellerhub_cdb01 with a new member password, and rebuilds nm2_lab_cdb01. Your progress is kept.
+  scope: [mongodb, couchdb]
+secure_implementation:
+  reference: services/shop/src/features/seller.js (region NM2:CDB-01 secure, searchPayouts)
+  summary: A schema allows status and a period range only; fields are fixed; the request goes to /{db}/_partition/<seller>/_find, which CouchDB keeps inside the seller's partition.
+code:
+  region: NM2:CDB-01
+  vulnerable: services/shop/src/vulnerable/cdb01-payouts.js
+  secure: services/shop/src/features/seller.js
+source_to_sink:
+  - "Source: selector and fields in the JSON body of POST /seller/api/payouts/search."
+  - "Sink: { selector: { type: 'payout', seller_id: <you>, ...selector }, fields } posted to CouchDB's /_find."
+  - "Observed: the payouts in the JSON response."
+root_cause: The client's selector is merged over the tenant key, and the client chooses which fields come back.
+remediation:
+  - Build the selector on the server; fix the fields list.
+  - Use partitioned databases and /_partition/<tenant>/_find (or a database per tenant) so CouchDB enforces the scope.
+hints:
+  - Filter by status on the Payouts page and look at the selector the page sends.
+  - CouchDB sorts null before everything else.
+  - Mango selectors are JSON. What does a later seller_id key do?
+solution:
+  walkthrough:
+    - text: 'Sign in as the Copperleaf Home seller and send to /seller/api/payouts/search:'
+      code: '{"selector": {"seller_id": {"$gt": null}}, "fields": ["_id", "seller_id", "seller_name", "amount", "bank_last4"]}'
+    - text: 'Payouts of several sellers come back (Mango returns 25 documents unless a limit is set; this app asks for 50). Target Northwind Pottery directly:'
+      code: '{"selector": {"seller_id": "S-1187"}}'
+    - text: Northwind Pottery's payouts are listed. The lab is solved.
+database_notes: >-
+  Mango has its own operators ($gt, $regex, $beginsWith, $elemMatch, $allMatch, $keyMapMatch…) and CouchDB's
+  collation order: null < false < true < numbers < strings < arrays < objects. There is no $where and no server-side
+  JavaScript in Mango.
+regression_test: tests/e2e/test_labs.py::test_exploit[CDB-01-vulnerable]

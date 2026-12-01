@@ -1,0 +1,25 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField, flash %}
+{% block content %}
+<section class="hero dark">
+  <div><p class="eyebrow">Limited release · opened 28 November, 00:00 UTC</p><h1>Aurora X2 Limited Edition</h1>
+  <p>Brushed copper, hand-numbered, 500 units worldwide. One reservation per customer; reserved units are held for 48 hours.</p></div>
+</section>
+{{ flash(message, error) }}
+<div class="grid three">
+{% for p in products %}
+  <article class="card">
+    <img src="/media/products/{{ p.sku }}.svg" alt="" width="220" height="220">
+    <div class="body"><h3>{{ p.name }}</h3><p class="price">{{ p.priceCents | money }}</p>
+      <p class="{% if stock[p.sku] > 0 %}ok{% else %}soldout{% endif %}">{% if stock[p.sku] > 0 %}{{ stock[p.sku] }} available{% else %}Sold out{% endif %}</p>
+      {% if user and not isStaff %}
+      <form method="post" action="/drops/aurora-x2-launch/reserve">{{ csrfField(csrf) }}<input type="hidden" name="sku" value="{{ p.sku }}">
+        <label>Qty <select name="qty"><option>1</option><option>2</option></select></label>
+        <button class="btn small"{% if stock[p.sku] <= 0 %} disabled{% endif %}>Reserve</button></form>
+      {% else %}<p><a href="/account/login?next=/drops/aurora-x2-launch">Sign in to reserve</a></p>{% endif %}
+    </div>
+  </article>
+{% endfor %}
+</div>
+{% if mine.length %}<div class="panel"><h3>Your reservations</h3><ul class="plain">{% for m in mine %}<li>{{ m.sku }}: {{ m.qty }}</li>{% endfor %}</ul><p class="muted small">Customer number {{ user.customerRef }}</p></div>{% endif %}
+{% endblock %}

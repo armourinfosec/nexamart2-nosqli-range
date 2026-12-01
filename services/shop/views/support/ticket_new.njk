@@ -1,0 +1,13 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import accountNav, csrfField %}
+{% block content %}
+<div class="acct">{{ accountNav(path) }}<section>
+  <h1>New ticket</h1>
+  <form method="post" action="/support/tickets" class="panel">{{ csrfField(csrf) }}
+    <label>Subject <input name="subject" maxlength="200" required></label>
+    <label>Order (optional) <select name="orderNumber"><option value="">None</option>{% for o in orders %}<option>{{ o.orderNumber }}</option>{% endfor %}</select></label>
+    <label>How can we help? <textarea name="body" rows="5" maxlength="4000" required></textarea></label>
+    <button class="btn small">Send</button>
+  </form>
+</section></div>
+{% endblock %}

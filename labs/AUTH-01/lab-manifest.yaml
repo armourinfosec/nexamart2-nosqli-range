@@ -1,0 +1,80 @@
+# AUTH-01: Sign in with someone else's code. Lab data for the NoSQLi Range academy.
+id: AUTH-01
+order: 4
+title: Sign in with someone else's code
+category: auth
+difficulty: Beginner
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-287]
+summary: Passwordless sign-in checks the emailed six-digit code with a query a form field can rewrite.
+scenario: >-
+  NexaMart2 can email a six-digit sign-in code instead of asking for a password. The store owner's address,
+  {admin_email}, is printed in the shop's footer.
+objective: Sign in as the administrator without receiving the administrator's email.
+application:
+  feature: Sign in with an emailed code
+  route: POST /account/login/code
+  vulnerable_parameter: code (form field)
+  other_parameters: [email]
+  query_context: Equality value in findOneAndUpdate() on login_codes
+  start: /account/login
+query:
+  vulnerable: |-
+    db.login_codes.findOneAndUpdate({ email: "{admin_email}", code: { $ne: "000000" }, used: false, expiresAt: { $gt: ISODate("…") } },
+                                    { $set: { used: true } })
+  secure: |-
+    db.login_codes.findOne({ email: { $eq: "{admin_email}" }, used: false, expiresAt: { $gt: ISODate("…") } }, { sort: { createdAt: -1 } })
+    // then HMAC(code) is compared with codeHash in code, with a 5-attempt limit
+learning_objectives:
+  - Bypass a one-time-code check with $ne in a form field.
+  - See why the database comparison must not be the authentication decision.
+prerequisites:
+  - OPR-01.
+accounts:
+  - {username: (none), password: (none), role: Guest visitor}
+  - {username: administrator, password: random per reset, role: 'Target account ({admin_email})'}
+completion:
+  rule: session_created
+  condition: A session for administrator was created by the email-code sign-in.
+  evidence: The shop records how each session was created; the validator finds the administrator's session created via email-code in this instance.
+reset:
+  procedure: Rebuilds nm2_lab_auth01 from the seed with a new administrator password; sessions end. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/account.js (region NM2:AUTH-01 secure, redeemLoginCode)
+  summary: The code must be six digits; the newest unused code for that email is fetched and its HMAC compared in constant time, with five attempts per code.
+code:
+  region: NM2:AUTH-01
+  vulnerable: services/shop/src/vulnerable/auth01-email-code.js
+  secure: services/shop/src/features/account.js
+source_to_sink:
+  - "Source: code in the form body of POST /account/login/code."
+  - "Parsing: code[$ne]=000000 becomes { $ne: '000000' }."
+  - "Sink: db.login_codes.findOneAndUpdate({ email, code: <code>, used: false, … })."
+  - "Observed: a session is created for the code's owner."
+root_cause: >-
+  The comparison that proves the visitor received the email is done by the database with a value the client can
+  turn into an operator.
+remediation:
+  - Require a string of exactly six digits.
+  - Look the code up by email only and compare a keyed hash of it in code, in constant time; limit attempts.
+  - Store codes hashed, single use, short-lived.
+hints:
+  - You can make NexaMart2 send a code to any address. You just can't read it.
+  - The code is compared in the same query that finds it.
+  - Which operator matches every code except one value?
+solution:
+  walkthrough:
+    - text: On the sign-in page choose "Email me a sign-in code" and enter {admin_email}. NexaMart2 emails the administrator a code.
+    - text: 'On the code form, send the code as an operator:'
+      code: email={admin_email}&code[$ne]=000000
+    - text: 'The query matches the administrator''s pending code:'
+      code: 'db.login_codes.findOneAndUpdate({ email: "{admin_email}", code: { $ne: "000000" }, used: false, … })'
+    - text: You are signed in as the administrator (Back office opens) and the lab is solved.
+database_notes: >-
+  findOneAndUpdate() both finds and marks the code used, so the bypass also consumes the administrator's real code.
+  { $ne: value } also matches documents where the field is missing.
+regression_test: tests/e2e/test_labs.py::test_exploit[AUTH-01-vulnerable]

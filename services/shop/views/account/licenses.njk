@@ -1,0 +1,17 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import accountNav, csrfField, flash %}
+{% block content %}
+<div class="acct">
+  {{ accountNav(path) }}
+  <section>
+    <h1>Licences</h1>
+    {{ flash(message, error) }}
+    <table class="tbl"><thead><tr><th>Product</th><th>Key</th><th>Activated</th></tr></thead><tbody>
+    {% for l in licences %}<tr><td>{{ l.product[0].name if l.product.length else 'Software' }}</td><td><code>{{ l.key }}</code></td><td>{{ l.activatedAt | date }}</td></tr>{% else %}<tr><td colspan="3">No licences on this account.</td></tr>{% endfor %}
+    </tbody></table>
+    <form method="post" action="/account/licenses/activate" class="panel row">{{ csrfField(csrf) }}
+      <label>Activate a key <input name="key" placeholder="NXS-XXXX-XXXX-XXXX" required autocomplete="off"></label><button class="btn small">Activate</button></form>
+    <p class="muted small">Moving a key to this account deactivates it on the account it was registered to.</p>
+  </section>
+</div>
+{% endblock %}

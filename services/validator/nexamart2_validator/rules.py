@@ -1,0 +1,169 @@
+"""Completion rules (PLAN.md §7.2).
+
+Each rule receives one observation the shop reported (what it actually sent, created, stored or reserved), the
+lab's state with its ground truth (targets fixed at reset, kept in nm2_training where no lab account can read)
+and the lab's own database for confirmation. Observations never contain request input text, so no rule can match
+a payload string. Only observations from the vulnerable build in vulnerable mode reach these functions.
+"""
+from __future__ import annotations
+
+from bson import ObjectId
+
+from .labs import LabSpec
+
+TARGET_SETS = {
+    "OPR-01": ("target_order", "The guest tracking page returned order {target_order} to someone who is not its owner."),
+    "OPR-03": ("key_accounts", "The support agent's customer search returned key-account customers outside the agent's region."),
+    "API-01": ("upcoming", "The product search API returned unreleased (upcoming) products."),
+    "API-02": ("dalia_orders", "The orders API returned orders that belong to Dalia Ferreira."),
+    "SEC-01": ("upcoming", "A saved-search alert delivered unreleased (upcoming) products."),
+    "SEC-02": ("trade", "The recommendations showed trade-only products to a consumer account."),
+    "MDB-01": ("margaret", "The customer verification API returned Margaret Ellison-Vance's record without her account number."),
+    "RED-01": ("upcoming", "Instant search on Redis returned unreleased (upcoming) products."),
+    "CDB-01": ("northwind_docs", "The payout search returned Northwind Pottery's payouts to another seller."),
+    "CDB-02": ("northwind_docs", "The statements page showed Northwind Pottery's settlement statements to another seller."),
+}
+
+
+def _ids(value) -> set[str]:
+    if isinstance(value, (list, tuple, set)):
+        return {str(v) for v in value}
+    return {str(value)} if value else set()
+
+
+def _oid(v):
+    try:
+        return ObjectId(str(v))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def target_documents_returned(spec: LabSpec, obs: dict, st: dict, db, engines) -> str | None:
+    key, text = TARGET_SETS[spec.id]
+    targets = _ids(st["targets"].get(key))
+    hit = targets & _ids(obs.get("ids"))
+    if not hit:
+        return None
+    actor = (obs.get("actor") or {})
+    actor_id = str(actor.get("id") or "")
+    if spec.id == "OPR-01" and actor_id == st["targets"]["target_order_owner"]:
+        return None
+    if spec.id == "OPR-03":
+        if "support_agent" not in actor.get("roles", []) or actor.get("region") == "KEY":
+            return None
+        if st["targets"]["margaret"] not in hit:
+            return None
+    if spec.id == "API-02" and actor_id == st["targets"]["dalia"]:
+        return None
+    if spec.id in ("CDB-01", "CDB-02") and actor.get("sellerId") == "S-1187":
+        return None
+    if spec.id == "MDB-01" and actor.get("kind") not in ("seller", "api-key"):
+        return None
+    return text.format(**st.get("facts", {})) + f" ({len(hit)} matching record{'s' if len(hit) != 1 else ''})"
+
+
+def session_created(spec: LabSpec, obs: dict, st: dict, db, engines) -> str | None:
+    t = st["targets"]
+    principal = str((obs.get("actor") or {}).get("id") or "")
+    via = obs.get("via")
+    sess = db.sessions.find_one({"_id": obs.get("sessionId"), "userId": _oid(principal), "createdVia": via})
+    if not sess or sess.get("generation") != st["generation"]:
+        return None
+    if spec.id == "AUTH-01" and principal == t["admin"] and via == "email-code":
+        return "A session for administrator was created by the email-code sign-in."
+    if spec.id == "AUTH-02" and principal in t["finance"] and via == "staff-digest":
+        return "A back-office session for a Finance team member was created by /api/staff/session."
+    if spec.id == "BOOL-02" and principal == t["mara"] and via == "pos-pin":
+        return "A POS session for mara.quinn was created with her PIN."
+    if spec.id in ("AUTH-03", "BLIND-01") and principal == t["admin"] and via == "password":
+        user = db.users.find_one({"_id": _oid(t["admin"])}, {"passwordHash": 1})
+        recovered = db.audit_logs.find_one({"action": "password.recovered", "target.id": t["admin"],
+                                             "at": {"$gte": st["resetAt"]}})
+        if user and recovered and user.get("passwordHash") != t["admin_hash"]:
+            return "The administrator's password was reset through account recovery, then the administrator signed in."
+    return None
+
+
+def order_paid_with(spec: LabSpec, obs: dict, st: dict, db, engines) -> str | None:
+    t = st["targets"]
+    for oid in _ids(obs.get("ids")):
+        order = db.orders.find_one({"_id": _oid(oid)})
+        if not order:
+            continue
+        buyer = db.users.find_one({"_id": order["customerId"]}, {"type": 1, "roles": 1})
+        if not buyer or buyer.get("type") != "customer":
+            continue
+        if spec.id == "OPR-02" and str(order.get("couponId")) == t["staff_coupon"]:
+            return f"Order {order['orderNumber']} was placed by a customer account with the internal staff coupon."
+        if spec.id == "BOOL-01" and str((order.get("payment") or {}).get("giftCardId")) == t["corporate_card"] \
+                and str(order["customerId"]) != t["harbor"]:
+            return f"Order {order['orderNumber']} was paid with Harbor & Finch Events' corporate gift card."
+    return None
+
+
+def license_activated(spec: LabSpec, obs: dict, st: dict, db, engines) -> str | None:
+    t = st["targets"]
+    if t["licence"] not in _ids(obs.get("ids")):
+        return None
+    lic = db.licenses.find_one({"_id": _oid(t["licence"])})
+    if lic and str(lic.get("ownerId")) not in (t["kestrel"], "None"):
+        return "Kestrel Analytics' NexaStudio Pro licence key was activated on another account."
+    return None
+
+
+def payout_exceeds_earned(spec: LabSpec, obs: dict, st: dict, db, engines) -> str | None:
+    t = st["targets"]
+    for pid in _ids(obs.get("ids")):
+        payout = db.payouts.find_one({"_id": _oid(pid)})
+        if not payout or str(payout.get("affiliateId")) != t["trailhead"]:
+            continue
+        earned = sum(c["amountCents"] for c in db.commissions.find({"affiliateId": payout["affiliateId"], "status": "approved"}))
+        if payout["amountCents"] > earned:
+            return (f"Trailhead Media requested a payout of ${payout['amountCents'] / 100:,.2f}, more than its approved "
+                    f"commission of ${earned / 100:,.2f}.")
+    return None
+
+
+def hidden_fields_exposed(spec: LabSpec, obs: dict, st: dict, db, engines) -> str | None:
+    if "unitCostCents" not in set(obs.get("fields") or []):
+        return None
+    if _ids(st["targets"]["esp_items"]) & _ids(obs.get("ids")):
+        return "The sales report exposed the unit cost of Aurora X2 Espresso Machine sales lines."
+    return None
+
+
+def foreign_collection_returned(spec: LabSpec, obs: dict, st: dict, db, engines) -> str | None:
+    if st["targets"]["admin"] in _ids(obs.get("ids")):
+        return "The analytics response contained the administrator's document from the users collection."
+    return None
+
+
+def reservation_while_sold_out(spec: LabSpec, obs: dict, st: dict, db, engines) -> str | None:
+    drops = engines.drops if engines else None
+    conn = (st.get("connection") or {}).get("drops") or {}
+    if not drops or not conn:
+        return None
+    ref = (obs.get("actor") or {}).get("customerRef")
+    if not ref:
+        return None
+    qty = drops.hget(f"{conn['ns']}:reservations:AX2-LTD", ref)
+    try:
+        held = int(float(qty)) if qty is not None else 0
+    except ValueError:
+        held = 0
+    if held >= 1:
+        return f"Customer {ref} holds a reservation for the sold-out Aurora X2 Limited Edition."
+    return None
+
+
+RULES = {f.__name__: f for f in (target_documents_returned, session_created, order_paid_with, license_activated,
+                                 payout_exceeds_earned, hidden_fields_exposed, foreign_collection_returned,
+                                 reservation_while_sold_out)}
+
+
+def evaluate(spec: LabSpec, obs: dict, st: dict, db, engines=None) -> str | None:
+    if obs.get("build") != "vulnerable" or obs.get("mode") != "vulnerable":
+        return None
+    if obs.get("feature") != spec.feature or obs.get("generation") != st.get("generation"):
+        return None
+    return RULES[spec.rule](spec, obs, st, db, engines)

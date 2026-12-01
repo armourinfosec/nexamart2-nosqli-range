@@ -1,0 +1,6 @@
+{% extends "layout.njk" %}
+{% block content %}
+<section class="hero"><div><p class="eyebrow">NexaMart2 Partners</p><h1>Earn on every order you inspire</h1>
+<p>Approved partners earn 5–6% commission on qualifying orders. Statements update daily and payouts go out every month.</p>
+<p class="actions">{% if isAffiliate %}<a class="btn" href="/partners/commissions">Open your statement</a>{% else %}<a class="btn" href="/account/login?next=/partners/commissions">Partner sign-in</a>{% endif %}</p></div></section>
+{% endblock %}

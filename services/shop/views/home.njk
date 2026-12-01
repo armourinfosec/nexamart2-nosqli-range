@@ -1,0 +1,25 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import card %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">Midnight release</p>
+    <h1>Aurora X2. Barista-grade espresso at home.</h1>
+    <p>The limited edition sold out in minutes. The Aurora X2 Espresso Machine and the new milk frother are in stock now.</p>
+    <p class="actions"><a class="btn" href="/products?category=kitchen">Shop kitchen</a><a class="btn ghost" href="/drops/aurora-x2-launch">See the release</a></p>
+  </div>
+  <img src="/media/products/AX2-ESP.svg?size=hero" alt="" width="320" height="320">
+</section>
+<section class="tiles">
+  {% for c in categories %}{% if loop.index <= 8 %}<a class="tile" href="/products?category={{ c[0] }}"><span>{{ c[1] }}</span></a>{% endif %}{% endfor %}
+</section>
+<h2 class="section">Customer favourites</h2>
+<div class="grid">{% for p in featured %}{{ card(p) }}{% endfor %}</div>
+<h2 class="section">Best rated in Kitchen</h2>
+<div class="grid">{% for p in kitchen %}{{ card(p) }}{% endfor %}</div>
+<section class="promo">
+  <div><h3>Sell on NexaMart2</h3><p>Join {{ brandCount }} brands reaching customers in four regions. Seller Hub handles payouts and monthly statements.</p><a href="/seller">Open Seller Hub</a></div>
+  <div><h3>Partner with us</h3><p>Earn commission on every order your audience places through your affiliate links.</p><a href="/partners">Affiliate programme</a></div>
+  <div><h3>Gift cards</h3><p>Digital gift cards from $25, delivered instantly and valid for 18 months.</p><a href="/giftcards">Buy a gift card</a></div>
+</section>
+{% endblock %}

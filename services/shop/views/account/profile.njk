@@ -1,0 +1,26 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import accountNav, csrfField %}
+{% block content %}
+<div class="acct">
+  {{ accountNav(path) }}
+  <section>
+    <h1>Profile</h1>
+    {% if saved %}<div class="note ok" role="status">Saved.</div>{% endif %}
+    {% if error %}<div class="note err" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="/account/profile" class="panel">{{ csrfField(csrf) }}
+      <div class="row2"><label>First name <input name="first" value="{{ user.name.first }}" required></label><label>Last name <input name="last" value="{{ user.name.last }}" required></label></div>
+      <label>Phone <input name="phone" value="{{ user.phone }}"></label>
+      <p class="muted small">Email {{ user.email }} · Account number {{ user.accountNumber }}</p>
+      <button class="btn small">Save profile</button>
+    </form>
+    <form method="post" action="/account/profile/preferences" class="panel" id="preferences">{{ csrfField(csrf) }}
+      <h3>Shopping preferences</h3>
+      <p class="muted small">We use these to pick products for your account page.</p>
+      <label>Favourite department <select name="favouriteCategory"><option value="">No preference</option>{% for c in categories %}{% if c[0] != 'gift-cards' %}<option value="{{ c[0] }}"{% if user.preferences.favouriteCategory == c[0] %} selected{% endif %}>{{ c[1] }}</option>{% endif %}{% endfor %}</select></label>
+      <label>Favourite brand <input name="favouriteBrand" list="brands" value="{{ user.preferences.favouriteBrand }}" maxlength="80"><datalist id="brands">{% for b in brands %}<option value="{{ b }}">{% endfor %}</datalist></label>
+      <label class="check"><input type="checkbox" name="marketingOptIn"{% if user.preferences.marketingOptIn %} checked{% endif %}> Email me about offers</label>
+      <button class="btn small">Save preferences</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Labs{% endblock %}
+{% macro bar_line(label, tally) -%}
+  <div class="bar-line"><span>{{ label }}</span><span class="bar"><span data-pct="{{ ((100 * tally.solved / tally.total) if tally.total else 0) | round(1) }}"></span></span><span class="muted">{{ tally.solved }}/{{ tally.total }}</span></div>
+{%- endmacro %}
+{% block content %}
+{% if error %}<div class="result err page-block" role="status">Lab status unavailable: {{ error }}. The catalogue is shown without progress.</div>{% endif %}
+<section class="hero">
+  <div class="card card-pad">
+    <h1>NoSQL injection labs</h1>
+    <p class="muted">Find, exploit, understand and fix NoSQL injection in NexaMart2, a working online store backed by
+      MongoDB, Redis and CouchDB. Every lab is a real NexaMart2 feature running on its own freshly seeded data; launch
+      it again against the patched build to watch the same request fail while the feature keeps working.</p>
+    <div class="bars wide">
+      {% for key, label, tally in category_stats %}{{ bar_line(label, tally) }}{% endfor %}
+    </div>
+  </div>
+  <div class="card card-pad">
+    <div class="stat-row">
+      <svg class="ring" viewBox="0 0 96 96" role="img" aria-label="{{ percent }}% of labs solved">
+        <circle class="ring-track" cx="48" cy="48" r="40"/>
+        <circle class="ring-fill" cx="48" cy="48" r="40" pathLength="100" stroke-dasharray="{{ percent }} 100" transform="rotate(-90 48 48)"/>
+        <text x="48" y="55" text-anchor="middle">{{ percent }}%</text>
+      </svg>
+      <div class="stat-text">
+        <strong>{{ solved }} / {{ total }}</strong>
+        <span class="muted">labs solved</span><br>
+        <span class="muted small">{{ in_progress }} in progress</span>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="bars">
+      {% for d, tally in difficulty_stats %}{{ bar_line(d, tally) }}{% endfor %}
+    </div>
+  </div>
+</section>
+
+<form method="get" action="{{ url_for('academy.catalog') }}" id="lab-filters">
+<div class="row between filters-bar">
+  <div class="filters" role="group" aria-label="Category">
+    <button class="chip {{ 'on' if not active_category }}" type="submit" name="category" value="">All categories</button>
+    {% for key, label, tally in category_stats %}
+      <button class="chip {{ 'on' if active_category == key }}" type="submit" name="category" value="{{ key }}">{{ label }} ({{ tally.total }})</button>
+    {% endfor %}
+  </div>
+  <div class="controls">
+    {% if active_category %}<input type="hidden" name="category" value="{{ active_category }}" id="f-category">{% endif %}
+    <select class="input" name="difficulty" id="f-difficulty" aria-label="Difficulty">
+      <option value="">All difficulties</option>
+      {% for d in difficulties %}<option value="{{ d }}" {{ 'selected' if d == active_difficulty }}>{{ d }}</option>{% endfor %}
+    </select>
+    <select class="input" name="status" id="f-status" aria-label="Status">
+      <option value="">Any status</option>
+      {% for value, label in status_labels.items() %}<option value="{{ value }}" {{ 'selected' if value == active_status }}>{{ label }}</option>{% endfor %}
+    </select>
+    <select class="input" name="engine" id="f-engine" aria-label="Database engine">
+      <option value="">All engines</option>
+      {% for key, label in engines.items() %}<option value="{{ key }}" {{ 'selected' if key == active_engine }}>{{ label }}</option>{% endfor %}
+    </select>
+    <input class="input" type="search" name="q" id="f-search" value="{{ query }}" placeholder="Search labs, routes, CWE…" aria-label="Search labs">
+    <noscript><button class="btn btn-secondary" type="submit">Apply</button></noscript>
+  </div>
+</div>
+</form>
+
+<div class="grid labs" id="lab-grid">
+  {% for c in cards %}
+    {% set lab = c.lab %}
+    <a class="card lab-card {{ '' if c.visible else 'hidden' }}" href="{{ url_for('academy.lab_detail', lab_id=lab.id) }}"
+       data-category="{{ lab.category }}" data-difficulty="{{ lab.difficulty }}" data-status="{{ c.status }}"
+       data-engine="{{ lab.engine }}" data-search="{{ c.search }}">
+      <div class="row between">
+        <span class="lab-num">{{ lab.id }}</span>
+        <span class="badge-group">
+          {% if c.running %}<span class="badge b-active">Running</span>{% endif %}
+          {% if c.preparing %}<span class="badge b-preparing">Preparing</span>{% endif %}
+          <span class="badge b-{{ c.status }}">{{ status_labels[c.status] }}</span>
+        </span>
+      </div>
+      <h3>{{ lab.title }}</h3>
+      <p>{{ c.summary | inline }}</p>
+      <div class="meta">
+        <span class="badge b-cat">{{ lab.category_label }}</span>
+        <span class="badge b-{{ lab.difficulty | lower }}">{{ lab.difficulty }}</span>
+        <span class="badge b-cwe">{{ lab.cwe.primary }}</span>
+        <span class="badge b-cat">{{ lab.engine_label }}</span>
+      </div>
+    </a>
+  {% endfor %}
+</div>
+<div class="card empty-state {{ 'hidden' if shown }}" id="lab-empty">No labs match these filters.</div>
+{% endblock %}

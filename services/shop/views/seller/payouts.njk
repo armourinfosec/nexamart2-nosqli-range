@@ -1,0 +1,12 @@
+{% extends "seller/layout.njk" %}
+{% block seller %}
+<h1>Payouts</h1>
+<form class="filterbar" id="payout-filter">
+  <label>Status <select name="status"><option value="">All</option><option value="paid">Paid</option><option value="scheduled">Scheduled</option></select></label>
+  <label>From <input name="from" placeholder="2026-01" pattern="\d{4}-\d{2}"></label>
+  <label>To <input name="to" placeholder="2026-12" pattern="\d{4}-\d{2}"></label>
+  <button class="btn small">Show</button>
+</form>
+<table class="tbl" id="payout-table"><thead><tr><th>Period</th><th>Reference</th><th>Amount</th><th>Account</th><th>Status</th></tr></thead><tbody></tbody></table>
+{% endblock %}
+{% block scripts %}<script src="/static/js/seller-payouts.js"></script>{% endblock %}

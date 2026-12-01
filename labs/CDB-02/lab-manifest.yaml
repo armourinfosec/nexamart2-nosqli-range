@@ -1,0 +1,72 @@
+# CDB-02: Statements by period. Lab data for the NoSQLi Range academy.
+id: CDB-02
+order: 22
+title: Statements by period
+category: engine
+difficulty: Advanced
+engine: couchdb
+engine_version: CouchDB 3.5.3 (views over HTTP)
+cwe:
+  primary: CWE-943
+  related: [CWE-235]
+summary: Settlement statements are read from a CouchDB view through a URL built as a string from your period.
+scenario: >-
+  Seller Hub shows monthly settlement statements from a CouchDB view keyed by [seller, period]. The page asks for a
+  From and To month and builds the view request by hand.
+objective: As Copperleaf Home, see {northwind}'s settlement statements.
+application:
+  feature: Seller Hub settlement statements (CouchDB view)
+  route: GET /seller/statements
+  vulnerable_parameter: from, to (query string)
+  other_parameters: []
+  query_context: JSON view keys inside a CouchDB URL built without encoding
+  start: /seller/statements
+query:
+  vulnerable: |-
+    GET /nm2_sellerhub_cdb02/_design/settlements/_view/by_seller_period?include_docs=true&startkey=["S-1043","2026-01"]&startkey=[""]&endkey=["S-1043","2026-06"]&endkey=[{},""]
+  secure: |-
+    GET /nm2_sellerhub_cdb02/_partition/S-1043/_design/statements/_view/by_period?include_docs=true&startkey=%222026-01%22&endkey=%222026-06%22
+learning_objectives:
+  - Inject into CouchDB's HTTP query API, where the query language is URL parameters with JSON keys.
+  - Use CouchDB collation ({} sorts after strings) and duplicate parameters (the last one wins).
+prerequisites:
+  - CDB-01.
+accounts:
+  - {username: seller@copperleaf.example, password: Copperleaf-2026, role: Seller S-1043 Copperleaf Home (you)}
+completion:
+  rule: target_documents_returned
+  condition: The statements page showed settlement rows of other sellers, including {northwind}.
+  evidence: The shop reports the CouchDB document ids it rendered; the validator compares them with Northwind Pottery's statements.
+reset:
+  procedure: Deletes and recreates the partitioned CouchDB database nm2_sellerhub_cdb02 and its views, and rebuilds nm2_lab_cdb02. Your progress is kept.
+  scope: [mongodb, couchdb]
+secure_implementation:
+  reference: services/shop/src/features/seller.js (region NM2:CDB-02 secure, statements)
+  summary: From and To must be YYYY-MM; the URL is built with URLSearchParams and JSON.stringify; the request goes to the partitioned view, which only sees the seller's partition.
+code:
+  region: NM2:CDB-02
+  vulnerable: services/shop/src/vulnerable/cdb02-statements.js
+  secure: services/shop/src/features/seller.js
+source_to_sink:
+  - "Source: from and to in the query string of GET /seller/statements."
+  - "Sink: '…/_view/by_seller_period?include_docs=true&startkey=[\"<you>\",\"<from>\"]&endkey=[\"<you>\",\"<to>\"]' requested from CouchDB."
+  - "Observed: the statements table renders every row the view returned."
+root_cause: A CouchDB request is built by string concatenation, so a value can add parameters; CouchDB takes the last duplicate.
+remediation:
+  - Validate the values (YYYY-MM) and build URLs with URLSearchParams so & and quotes are encoded.
+  - Query partitioned views (/_partition/<seller>/…) so CouchDB enforces the tenant scope.
+hints:
+  - Choose a period and look at how the values could reach the view's startkey and endkey.
+  - An encoded & (%26) in your value becomes a new parameter in CouchDB's URL. Which one wins when a parameter appears twice?
+  - In CouchDB collation, [""] sorts before every seller and [{}] after them.
+solution:
+  walkthrough:
+    - text: 'Request (the %26 becomes & after decoding):'
+      code: GET /seller/statements?from=2026-01"]%26startkey=["&to=2026-06"]%26endkey=[{},"
+    - text: 'CouchDB receives startkey twice and endkey twice and uses the last of each: [""] … [{},""], every seller''s statements.'
+    - text: Northwind Pottery's statements appear in the table. The lab is solved.
+database_notes: >-
+  Proven on CouchDB 3.5.3: with a duplicated startkey the last value wins, also with raw unencoded quotes. A
+  partitioned view stays inside its partition even when extra parameters are injected. View keys are JSON;
+  collation sorts objects after strings.
+regression_test: tests/e2e/test_labs.py::test_exploit[CDB-02-vulnerable]

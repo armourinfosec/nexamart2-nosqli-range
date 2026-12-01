@@ -1,0 +1,21 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import card, accountNav %}
+{% block content %}
+<div class="acct">
+  {{ accountNav(path) }}
+  <section>
+    <h1>Welcome back, {{ user.name.first }}</h1>
+    <p class="muted">Customer number {{ user.customerRef }} · {{ user.tier | capitalize }} member · {{ user.loyalty.points if user.loyalty else 0 }} points</p>
+    {% if notifications.length %}
+    <div class="panel"><h3>Latest alerts</h3><ul class="plain">{% for n in notifications %}<li><b>{{ n.title or 'Update' }}</b> · {{ n.items.length if n.items else 0 }} item(s) · {{ n.createdAt | date }}</li>{% endfor %}</ul><a href="/account/alerts">See all alerts</a></div>
+    {% endif %}
+    <h2 class="section">{{ recsTitle }}</h2>
+    <div class="grid">{% for p in recs %}{{ card(p) }}{% endfor %}</div>
+    <p class="small"><a href="/account/profile#preferences">Tune your recommendations</a></p>
+    <h2 class="section">Recent orders</h2>
+    <table class="tbl"><thead><tr><th>Order</th><th>Placed</th><th>Status</th><th>Total</th></tr></thead><tbody>
+    {% for o in orders %}<tr><td><a href="/account/orders/{{ o.orderNumber }}">{{ o.orderNumber }}</a></td><td>{{ o.placedAt | date }}</td><td>{{ o.status | capitalize }}</td><td>{{ o.totals.totalCents | money }}</td></tr>{% else %}<tr><td colspan="4">No orders yet.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+</div>
+{% endblock %}

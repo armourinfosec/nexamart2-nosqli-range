@@ -1,0 +1,7 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Audit log</h1>
+<table class="tbl compact"><thead><tr><th>When</th><th>Action</th><th>Actor</th><th>Target</th><th>Category</th><th>IP</th></tr></thead><tbody>
+{% for e in entries %}<tr><td>{{ e.at | date(true) }}</td><td>{{ e.action }}</td><td>{{ e.actorType }}</td><td>{{ e.target.type }} {{ e.target.id }}</td><td>{{ e.category }}</td><td>{{ e.ip }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

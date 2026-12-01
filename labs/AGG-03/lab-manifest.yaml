@@ -1,0 +1,81 @@
+# AGG-03: One more stage. Lab data for the NoSQLi Range academy.
+id: AGG-03
+order: 15
+title: One more stage
+category: aggregation
+difficulty: Advanced
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-200]
+summary: Analytics lets analysts append pipeline stages and only checks their shape.
+scenario: >-
+  The Analytics page has "Advanced options" where analysts add stages such as {"$sort": …} or {"$limit": …}. After a
+  review, the server checks that each stage is an object with one key that starts with "$". Analysts must not see
+  customer or staff accounts.
+objective: As analyst Noor Haddad, make Analytics return the administrator's account document.
+application:
+  feature: Back office analytics
+  route: POST /api/analytics/query
+  vulnerable_parameter: stages (JSON array)
+  other_parameters: [dataset, metric, period]
+  query_context: Whole aggregation stages appended to the server's pipeline
+  start: /admin/login
+query:
+  vulnerable: |-
+    db.orders.aggregate([
+      { $match: { placedAt: { $gte: ISODate("2026-09-02") } } },
+      { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$placedAt" } }, value: { $sum: "$totals.totalCents" } } },
+      { $sort: { _id: 1 } },
+      { $unionWith: { coll: "users", pipeline: [ { $match: { roles: "administrator" } }, { $project: { username: 1, email: 1, apiKeys: 1 } } ] } } ],
+      { maxTimeMS: 4000 })
+  secure: |-
+    db.orders.aggregate([ { $match: … }, { $group: … }, { $sort: { _id: 1 } }, { $sort: { value: -1 } }, { $limit: 10 } ])
+    // run as lab_agg03_analytics, whose role may only find on orders, order_items and products
+learning_objectives:
+  - Append $unionWith or $lookup stages to read another collection.
+  - See why same-database scope still needs least privilege.
+prerequisites:
+  - AGG-01, AGG-02.
+accounts:
+  - {username: noor.haddad, password: Insights-2026, role: Analyst (you); sign in at /admin/login}
+completion:
+  rule: foreign_collection_returned
+  condition: The analytics response contained the administrator's document from the users collection.
+  evidence: The shop reports the ids of documents in the response; the validator looks for the administrator's user id.
+reset:
+  procedure: Rebuilds nm2_lab_agg03 and its two accounts. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/admin.js (region NM2:AGG-03 secure, analyticsQuery)
+  summary: No client stages at all; sort and limit are options the server turns into stages, and the query runs as an account that cannot read users (a smuggled $unionWith fails with Unauthorized, proven on MongoDB 8.0.38).
+code:
+  region: NM2:AGG-03
+  vulnerable: services/shop/src/vulnerable/agg03-analytics-stages.js
+  secure: services/shop/src/features/admin.js
+source_to_sink:
+  - "Source: stages in the JSON body of POST /api/analytics/query (the Advanced options box)."
+  - "Check: every stage is an object with one $-key (shape only)."
+  - "Sink: [...serverPipeline, ...stages] passed to db.orders.aggregate()."
+  - "Observed: the rows in the JSON response (chart and table)."
+root_cause: The client controls whole stages, and the account the shop uses can read every collection in the database.
+remediation:
+  - Accept options, not stages; build the pipeline on the server.
+  - Run analytics as a database user with find on the analytics collections only.
+  - Validation rules on collections ($jsonSchema) also stop $out/$merge from writing malformed documents.
+hints:
+  - Open Advanced options and look at what the page sends.
+  - Which stage reads documents from another collection in the same database?
+  - $unionWith takes a pipeline of its own.
+solution:
+  walkthrough:
+    - text: 'Sign in at /admin/login as noor.haddad, open Analytics and put this in Advanced options:'
+      code: '[{"$unionWith": {"coll": "users", "pipeline": [{"$match": {"roles": "administrator"}}, {"$project": {"username": 1, "email": 1, "apiKeys": 1}}]}}]'
+    - text: The table ends with the administrator's document, including the API key metadata. The lab is solved.
+    - text: $lookup with a pipeline works too. $out and $merge can write inside the lab's own database, but the collection validators refuse malformed documents.
+database_notes: >-
+  $unionWith and $lookup can only read collections of the same database (a cross-database $lookup is refused on
+  8.0.38), and a readWrite account limited to one database is refused $out/$merge into another. Inside one database,
+  only the account's role limits what a pipeline can read.
+regression_test: tests/e2e/test_labs.py::test_exploit[AGG-03-vulnerable]

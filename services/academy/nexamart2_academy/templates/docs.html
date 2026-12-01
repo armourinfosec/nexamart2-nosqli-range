@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.title if doc else 'Docs' }}{% endblock %}
+{% block content %}
+<h1>Docs</h1>
+<p class="muted">Reference material for the range: how it is built and run, how NoSQL injection works in each engine,
+  and how to fix it.</p>
+<div class="grid docs-grid">
+  <nav class="card card-pad docs-nav" aria-label="Documentation">
+    <h2>Documents</h2>
+    {% if docs %}
+      <ul>
+        {% for d in docs %}
+          <li><a href="{{ url_for('academy.docs_page', name=d.name) }}" class="{{ 'active' if doc and doc.name == d.name }}">{{ d.title }}</a></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted small">No documents in this build.</p>
+    {% endif %}
+  </nav>
+  <article class="card card-pad prose">
+    {% if doc %}
+      {{ doc.html }}
+    {% elif docs %}
+      <p>Choose a document:</p>
+      <ul>
+        {% for d in docs %}<li><a href="{{ url_for('academy.docs_page', name=d.name) }}">{{ d.title }}</a></li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">The documentation files are not included in this build.</p>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}

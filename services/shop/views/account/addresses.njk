@@ -1,0 +1,16 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import accountNav, csrfField %}
+{% block content %}
+<div class="acct">
+  {{ accountNav(path) }}
+  <section>
+    <h1>Addresses</h1>
+    <div class="grid three">{% for a in addresses %}<div class="panel"><b>{{ a.label }}</b>{% if a.isDefault %} · default{% endif %}<p>{{ a.line1 }}<br>{{ a.city }} {{ a.region }} {{ a.postalCode }}<br>{{ a.country }}</p></div>{% endfor %}</div>
+    <form method="post" action="/account/addresses" class="panel">{{ csrfField(csrf) }}<h3>Add an address</h3>
+      <div class="row2"><label>Label <input name="label" required></label><label>Street <input name="line1" required></label></div>
+      <div class="row2"><label>City <input name="city" required></label><label>State or region <input name="region"></label></div>
+      <div class="row2"><label>Postcode <input name="postalCode" required></label><label>Country code <input name="country" maxlength="2" placeholder="US" required></label></div>
+      <button class="btn small">Add address</button></form>
+  </section>
+</div>
+{% endblock %}

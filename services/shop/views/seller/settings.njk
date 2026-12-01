@@ -1,0 +1,7 @@
+{% extends "seller/layout.njk" %}
+{% block seller %}
+<h1>Settings</h1>
+<div class="panel"><h3>API key</h3>
+  {% if key %}<p>Key <code>{{ key.prefix }}…</code> · scopes {{ key.scopes | join(', ') }}</p><p class="muted small">The full key was shown once when it was created. Send it as <code>Authorization: Bearer &lt;key&gt;</code>.</p>{% else %}<p>No API key yet.</p>{% endif %}
+</div>
+{% endblock %}

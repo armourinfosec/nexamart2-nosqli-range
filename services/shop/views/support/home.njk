@@ -1,0 +1,6 @@
+{% extends "layout.njk" %}
+{% block content %}
+<h1>Help centre</h1>
+<div class="grid three">{% for a in articles %}<a class="panel link" href="/support/articles/{{ a[0] }}"><h3>{{ a[1] }}</h3><p>{{ a[2] | truncate(90) }}</p></a>{% endfor %}</div>
+<div class="panel"><h3>Still need help?</h3><p>{% if user %}<a class="btn small" href="/support/tickets/new">Open a ticket</a> or see <a href="/support/tickets">your tickets</a>.{% else %}<a href="/account/login?next=/support/tickets/new">Sign in</a> to open a ticket, or call +1-555-0100.{% endif %}</p></div>
+{% endblock %}

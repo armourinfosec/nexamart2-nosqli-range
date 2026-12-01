@@ -1,0 +1,14 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<div class="auth">
+  <h1>Staff sign-in</h1>
+  <form class="panel" id="staff-login" data-style="{{ loginStyle }}">
+    <label>Username <input name="username" autocomplete="username" required placeholder="first.last"></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+    <p class="note err" id="staff-error" hidden></p>
+    <button class="btn block">Sign in</button>
+  </form>
+  <p class="muted small">For NexaMart2 employees. Store tills use the <a href="/store/pos">till sign-in</a>.</p>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/admin-login.js"></script>{% endblock %}

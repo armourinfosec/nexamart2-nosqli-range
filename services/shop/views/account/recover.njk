@@ -1,0 +1,13 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField %}
+{% block content %}
+<div class="auth">
+  <h1>Reset your password</h1>
+  {% if sent %}<div class="note ok" role="status">If an account exists for that address, we've emailed a link to reset your password. The link works for 30 minutes.</div>{% endif %}
+  <form method="post" action="/account/recover" class="panel">{{ csrfField(csrf) }}
+    <label>Email address <input type="email" name="email" required autocomplete="email"></label>
+    <button class="btn block">Email me a reset link</button>
+  </form>
+  <p><a href="/account/login">Back to sign in</a></p>
+</div>
+{% endblock %}

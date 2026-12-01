@@ -1,0 +1,13 @@
+{% extends "seller/layout.njk" %}
+{% block seller %}
+<h1>Settlement statements</h1>
+<form class="filterbar" method="get" action="/seller/statements">
+  <label>From <input name="from" value="{{ from }}" placeholder="2026-01"></label>
+  <label>To <input name="to" value="{{ to }}" placeholder="2026-12"></label>
+  <button class="btn small">Show</button>
+</form>
+{% if error %}<div class="note err">{{ error }}</div>{% endif %}
+<table class="tbl"><thead><tr><th>Period</th><th>Seller</th><th>Orders</th><th>Gross</th><th>Fees</th><th>Net</th></tr></thead><tbody>
+{% for d in docs %}<tr><td>{{ d.period }}</td><td>{{ d.seller_name }}</td><td>{{ d.orders }}</td><td>{{ d.gross | money }}</td><td>{{ d.fees | money }}</td><td>{{ d.net | money }}</td></tr>{% else %}<tr><td colspan="6">No statements for this period.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

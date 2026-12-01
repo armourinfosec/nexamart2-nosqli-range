@@ -1,0 +1,298 @@
+{
+ "version": 1,
+ "values": [
+  {
+   "name": "shop address",
+   "group": "controls",
+   "value": "http://127.0.0.1:8680",
+   "source": "labs.toml ports; docker-compose.yml gateway"
+  },
+  {
+   "name": "training dashboard address",
+   "group": "controls",
+   "value": "http://127.0.0.1:8690",
+   "source": "labs.toml ports; docker-compose.yml gateway"
+  },
+  {
+   "name": "start command",
+   "group": "controls",
+   "value": "./nexamart2 up",
+   "source": "nexamart2 launcher"
+  },
+  {
+   "name": "stop and remove command",
+   "group": "controls",
+   "value": "./nexamart2 down",
+   "source": "nexamart2 launcher"
+  },
+  {
+   "name": "test command",
+   "group": "controls",
+   "value": "./nexamart2 test",
+   "source": "nexamart2 launcher"
+  },
+  {
+   "name": "launch ticket validity",
+   "group": "controls",
+   "value": 300,
+   "unit": "s",
+   "source": "services/validator/nexamart2_validator/tickets.py"
+  },
+  {
+   "name": "session lifetime",
+   "group": "controls",
+   "value": 8,
+   "unit": "h",
+   "source": "services/shop/src/context.js"
+  },
+  {
+   "name": "lab count",
+   "group": "labs",
+   "value": 22,
+   "source": "labs/*/lab-manifest.yaml"
+  },
+  {
+   "name": "MongoDB labs",
+   "group": "labs",
+   "value": 18,
+   "source": "manifests engine"
+  },
+  {
+   "name": "Redis labs",
+   "group": "labs",
+   "value": 2,
+   "source": "manifests engine"
+  },
+  {
+   "name": "CouchDB labs",
+   "group": "labs",
+   "value": 2,
+   "source": "manifests engine"
+  },
+  {
+   "name": "beginner labs",
+   "group": "labs",
+   "value": 5,
+   "source": "manifests difficulty"
+  },
+  {
+   "name": "intermediate labs",
+   "group": "labs",
+   "value": 10,
+   "source": "manifests difficulty"
+  },
+  {
+   "name": "advanced labs",
+   "group": "labs",
+   "value": 7,
+   "source": "manifests difficulty"
+  },
+  {
+   "name": "server-side JavaScript labs",
+   "group": "labs",
+   "value": 3,
+   "source": "services/shop/src/vulnerable (BOOL-02, BLIND-02, SEC-01)"
+  },
+  {
+   "name": "primary CWE",
+   "group": "labs",
+   "value": "CWE-943",
+   "source": "manifests cwe.primary"
+  },
+  {
+   "name": "query time cap",
+   "group": "limits",
+   "value": 4000,
+   "unit": "ms",
+   "source": "docker-compose.yml LAB_MAX_QUERY_MS; probe tools/probes/out/mongo.txt"
+  },
+  {
+   "name": "concurrent JS queries per session",
+   "group": "limits",
+   "value": 2,
+   "source": "services/shop/src/jslimit.js"
+  },
+  {
+   "name": "watchdog kill threshold",
+   "group": "limits",
+   "value": 10,
+   "unit": "s",
+   "source": "services/validator/nexamart2_validator/watchdog.py"
+  },
+  {
+   "name": "Redis busy-reply threshold",
+   "group": "limits",
+   "value": 1000,
+   "unit": "ms",
+   "source": "services/redis/redis.conf"
+  },
+  {
+   "name": "gateway read timeout (shop)",
+   "group": "limits",
+   "value": 20,
+   "unit": "s",
+   "source": "services/gateway/nginx.conf"
+  },
+  {
+   "name": "gift card balance checks per minute (patched build)",
+   "group": "limits",
+   "value": 10,
+   "source": "services/shop/src/features/cart.js"
+  },
+  {
+   "name": "till PIN attempts before lockout",
+   "group": "limits",
+   "value": 5,
+   "source": "services/shop/src/features/pos.js"
+  },
+  {
+   "name": "email sign-in code lifetime",
+   "group": "limits",
+   "value": 10,
+   "unit": "min",
+   "source": "services/shop/src/features/account.js"
+  },
+  {
+   "name": "reset link lifetime",
+   "group": "limits",
+   "value": 30,
+   "unit": "min",
+   "source": "services/shop/src/features/account.js"
+  },
+  {
+   "name": "mongo memory limit",
+   "group": "environment",
+   "value": 1536,
+   "unit": "MB",
+   "source": "docker-compose.yml (raised from 768 after crashes)"
+  },
+  {
+   "name": "mongo WiredTiger cache",
+   "group": "environment",
+   "value": 0.25,
+   "unit": "GB",
+   "source": "docker-compose.yml"
+  },
+  {
+   "name": "mongo open-file limit",
+   "group": "environment",
+   "value": 64000,
+   "source": "docker-compose.yml ulimits"
+  },
+  {
+   "name": "shop memory limit",
+   "group": "environment",
+   "value": 256,
+   "unit": "MB",
+   "source": "docker-compose.yml"
+  },
+  {
+   "name": "lab instances kept connected per shop",
+   "group": "environment",
+   "value": 5,
+   "source": "services/shop/src/db.js"
+  },
+  {
+   "name": "seed products",
+   "group": "seed data",
+   "value": 179,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "seed users",
+   "group": "seed data",
+   "value": 334,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "seed orders",
+   "group": "seed data",
+   "value": 1389,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "seed order items",
+   "group": "seed data",
+   "value": 2982,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "seed reviews",
+   "group": "seed data",
+   "value": 700,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "seed coupons",
+   "group": "seed data",
+   "value": 16,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "seed gift cards",
+   "group": "seed data",
+   "value": 61,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "seed licences",
+   "group": "seed data",
+   "value": 335,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "seed support tickets",
+   "group": "seed data",
+   "value": 150,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "seed audit log entries",
+   "group": "seed data",
+   "value": 2000,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "seed commissions",
+   "group": "seed data",
+   "value": 398,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "seed CouchDB Seller Hub documents",
+   "group": "seed data",
+   "value": 990,
+   "source": "services/validator/nexamart2_validator/seed.py (measured)"
+  },
+  {
+   "name": "end-to-end lab tests",
+   "group": "tests",
+   "value": 88,
+   "source": "tests/e2e/test_labs.py (88 passed)"
+  },
+  {
+   "name": "shop unit tests",
+   "group": "tests",
+   "value": 27,
+   "source": "services/shop/test/*.test.js"
+  },
+  {
+   "name": "academy unit tests",
+   "group": "tests",
+   "value": 131,
+   "source": "services/academy/tests/test_academy.py (130 passed, 1 skipped)"
+  },
+  {
+   "name": "validator unit tests",
+   "group": "tests",
+   "value": 8,
+   "source": "services/validator/tests/test_validator.py (8 passed)"
+  },
+  {
+   "name": "all end-to-end tests",
+   "group": "tests",
+   "value": 119,
+   "source": "tests/e2e (119 passed in the full ./nexamart2 test run)"
+  }
+ ]
+}

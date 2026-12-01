@@ -1,0 +1,10 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import accountNav %}
+{% block content %}
+<div class="acct">{{ accountNav(path) }}<section>
+  <p class="crumbs"><a href="/support/tickets">Tickets</a> / {{ ticket.number }}</p>
+  <h1>{{ ticket.subject }}</h1>
+  <p class="muted">{{ ticket.status | capitalize }}{% if ticket.orderNumber %} · order {{ ticket.orderNumber }}{% endif %}</p>
+  {% for m in ticket.messages %}<div class="panel msg {{ m.from }}"><p class="muted small">{{ 'You' if m.from == 'customer' else 'NexaMart2 Support' }} · {{ m.at | date(true) }}</p><p>{{ m.body }}</p></div>{% endfor %}
+</section></div>
+{% endblock %}

@@ -1,0 +1,216 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/brand/armour-infosec-on-dark-1200.png">
+    <img src=".github/brand/armour-infosec-on-light-1200.png" alt="Armour Infosec" width="360">
+  </picture>
+</p>
+
+<p align="center">
+  <img src=".github/banner.png" alt="NexaMart2 NoSQLi Range — 22 hands-on NoSQL injection labs on MongoDB, Redis and CouchDB in a realistic marketplace, each with a patched build to compare" width="100%">
+</p>
+
+# NexaMart2 NoSQLi Range
+
+> ⚠️ **Intentionally vulnerable security training environment.** NexaMart2 contains deliberate NoSQL injection
+> flaws in MongoDB, Redis and CouchDB queries. Run it only on your own machine. It binds to `127.0.0.1` and must
+> never be exposed on a shared or public network. Keep `BIND_ADDRESS=127.0.0.1` in `.env`.
+
+| Interface | URL | Purpose |
+|---|---|---|
+| **NexaMart2** | http://127.0.0.1:8680 | The business application under test: an online marketplace with a storefront, customer accounts, Seller Hub, affiliate portal, store POS and back office |
+| **NoSQLi Range academy** (NexaMart2 Security Academy) | http://127.0.0.1:8690 | Training dashboard: lab catalogue, scenarios, hints, walkthroughs, vulnerable and secure source, launch, patched-build switch, reset, progress, mailbox |
+
+NexaMart2 looks and behaves like a real shop and shows no training wording or hints. Everything about the labs
+lives in the academy.
+
+This range teaches you to find, exploit, understand and fix **NoSQL injection** (CWE-943): MongoDB operator
+injection, authentication bypass, Boolean and blind extraction, server-side JavaScript (`$where`) injection,
+query-object injection in JSON APIs, aggregation pipeline injection, second-order injection and Extended JSON
+type confusion, plus injection into the Redis Query Engine, Redis Lua scripts, CouchDB Mango selectors and
+CouchDB's HTTP view API. Every lab runs against a real engine: MongoDB 8.0.38, Redis 8.2.11 and CouchDB 3.5.3.
+
+## Quick start
+
+Requirements: Docker Engine **28 or newer** with the Compose plugin (v2), about 2.5 GB of disk for images,
+about 1.5–2 GB of free RAM, and internet access while the images build. See
+[docs/installation.md](docs/installation.md).
+
+```bash
+./nexamart2 up        # build and start; creates .env with random internal secrets on first run
+# open http://127.0.0.1:8690, pick a lab and press "Launch lab"
+./nexamart2 down      # stop and remove containers, networks, volumes and the range's images
+```
+
+On the first start the validator prepares the live store and then the 22 lab databases in the background. Lab
+cards show **Preparing** until their instance is ready.
+
+Learner accounts (all synthetic; each lab page says which one to use):
+
+| Account | Password | Who | Used in |
+|---|---|---|---|
+| `jordan.blake@example.net` | `Jordan-Shops-2026` | Customer (EU) | Most storefront labs |
+| `sam.ortiz` | `Support-Desk-2026` | Back-office support agent, region EU | OPR-03 |
+| `lee.nakamura` | `Flagship-Store-2026` | Store manager, S-01 Downtown Flagship | AGG-02 |
+| `noor.haddad` | `Insights-2026` | Analyst | AGG-03 |
+| `partners@trailhead-media.example` | `Trailhead-2026` | Affiliate partner (Trailhead Media) | AGG-01 |
+| `seller@copperleaf.example` | `Copperleaf-2026` | Seller S-1043 (Copperleaf Home) | MDB-01, CDB-01, CDB-02 |
+
+Customers sign in at `/account/login`, staff at `/admin/login`.
+
+## How a lab works
+
+1. **Launch.** On a lab page in the academy, **Launch lab** asks the validator for a signed, single-use launch
+   ticket (HMAC-SHA256, valid 300 s). Your browser takes it to NexaMart2, which redeems it and binds your
+   session to that lab's own instance: its own MongoDB database and least-privilege account, its own Redis key
+   namespace and ACL users, and (Seller Hub labs) its own CouchDB database. You land on the lab's starting page.
+2. **Vulnerable and patched builds side by side.** Two containers run the same NexaMart2 image: `shop` (the
+   vulnerable build) and `shop-secure` (the patched build). **Run against the patched build** launches the same
+   lab against `shop-secure`, so you can replay your exploit and watch it fail. Inside the vulnerable build only
+   the lab you launched runs its vulnerable code; every other feature runs the secure implementation. The
+   academy's code view shows both implementations of each lab side by side.
+3. **Completion from observed behaviour.** NexaMart2 reports what it actually did (the ids of the records it
+   returned, the session it created, the order it placed, the payout it recorded, the reservation it made) to a
+   validator. The validator compares that with ground truth fixed at reset, which no lab account can read. It
+   never sees or matches your payload text, and nothing done through the patched build can solve a lab.
+4. **Reset.** **Reset lab** (or `./nexamart2 reset <LAB-ID>`) rebuilds the lab's instance from the deterministic
+   seed with new per-reset secrets: a new administrator password, staff coupon code, corporate gift card,
+   licence key, POS PIN, account number and seller API key. Old sessions end. Your progress (hints revealed,
+   solution viewed, solved before) is kept.
+
+Without a launch ticket, NexaMart2 serves the **live store**, a separate database that always runs secure code.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `./nexamart2 up` | Check Docker (Engine 28+, Compose plugin), create `.env` if missing, build the images, start the range on 127.0.0.1 and print the URLs |
+| `./nexamart2 stop` | Stop the containers and keep their data |
+| `./nexamart2 down` | Stop and remove containers, networks, volumes and the range's images (`.env` is kept) |
+| `./nexamart2 status` | Show container status and the URLs |
+| `./nexamart2 logs [service]` | Follow logs (`shop`, `shop-secure`, `academy`, `validator`, `mongo`, `redis-search`, `redis-drops`, `docstore`, `gateway`) |
+| `./nexamart2 test [pytest args]` | Run every test suite in a separate, throwaway copy of the range |
+| `./nexamart2 reset [<LAB-ID>]` | Restore one lab (for example `OPR-01`) or, without an id, every lab and the live store; progress is kept |
+
+## Labs
+
+| ID | Title | Category | Level | Engine |
+|---|---|---|---|---|
+| OPR-01 | Track any order | Operator injection | Beginner | MongoDB 8.0 |
+| OPR-02 | The staff discount | Operator injection | Beginner | MongoDB 8.0 |
+| OPR-03 | Customers outside your region | Operator injection | Intermediate | MongoDB 8.0 |
+| AUTH-01 | Sign in with someone else's code | Authentication bypass | Beginner | MongoDB 8.0 |
+| AUTH-02 | The back office trusts a hash | Authentication bypass | Intermediate | MongoDB 8.0 |
+| AUTH-03 | Reset without the link | Authentication bypass | Beginner | MongoDB 8.0 |
+| BOOL-01 | A corporate gift card, one character at a time | Boolean-based | Intermediate | MongoDB 8.0 |
+| BOOL-02 | Is this email taken? | Boolean-based | Intermediate | MongoDB 8.0 (`$where`) |
+| BLIND-01 | Valid link or not | Blind | Intermediate | MongoDB 8.0 |
+| BLIND-02 | Slow order search | Blind, time-based | Advanced | MongoDB 8.0 (`$where`) |
+| API-01 | Upcoming products in the search API | JSON APIs | Beginner | MongoDB 8.0 |
+| API-02 | Your orders, and everyone else's | JSON APIs | Intermediate | MongoDB 8.0 |
+| AGG-01 | Inflated commission statement | Aggregation | Intermediate | MongoDB 8.0 |
+| AGG-02 | Group by anything | Aggregation | Intermediate | MongoDB 8.0 |
+| AGG-03 | One more stage | Aggregation | Advanced | MongoDB 8.0 |
+| SEC-01 | Saved search alerts | Second-order | Advanced | MongoDB 8.0 (`$where`) |
+| SEC-02 | Recommended for you | Second-order | Advanced | MongoDB 8.0 |
+| MDB-01 | Extended JSON past the sanitizer | Database-specific: MongoDB | Advanced | MongoDB 8.0 |
+| RED-01 | Instant search on Redis | Database-specific: Redis | Intermediate | Redis 8.2 Query Engine |
+| RED-02 | Midnight drop | Database-specific: Redis | Advanced | Redis 8.2 Lua |
+| CDB-01 | Everyone's payouts | Database-specific: CouchDB | Intermediate | CouchDB 3.5 Mango |
+| CDB-02 | Statements by period | Database-specific: CouchDB | Advanced | CouchDB 3.5 views |
+
+22 labs: 18 on MongoDB, 2 on Redis, 2 on CouchDB · 5 Beginner, 10 Intermediate, 7 Advanced · every lab is
+CWE-943. Routes, parameters, objectives and completion conditions are in the
+[lab catalogue](docs/lab-catalog.md).
+
+Each lab has a manifest (`labs/<LAB-ID>/lab-manifest.yaml`) with its scenario, objective, prerequisites,
+accounts, the query the application builds (vulnerable and secure), completion condition, reset procedure,
+source-to-sink flow, root cause, remediation, hints, walkthrough and the regression test that proves it.
+
+## Repository layout
+
+```text
+app/
+├── README.md  LICENSE  .env.example  .gitignore  .dockerignore  docker-compose.yml
+├── nexamart2               launcher: up | stop | down | status | logs [svc] | test | reset [<LAB-ID>]
+├── .github/                banner.html, banner.png, brand/ (Armour Infosec logo for this README)
+├── docs/                   the documentation listed below
+├── labs/<LAB-ID>/          lab-manifest.yaml, one folder per lab
+├── services/
+│   ├── gateway/            nginx: the only published service (8680 shop, 8690 academy)
+│   ├── shop/               NexaMart2 (Node.js 24, Express 5, Nunjucks); one image, two builds
+│   │   └── src/            server.js, context.js (sessions, CSRF, lab binding), db.js (per-lab connections),
+│   │                       dispatch.js, observe.js, validation.js, features/ (secure code, #region markers),
+│   │                       vulnerable/ (one module per lab, with a header)
+│   ├── python/             one image for the academy, the validator and the test runner
+│   ├── academy/            training dashboard (Flask)
+│   ├── validator/          lab state authority: seed, provisioning, reset, tickets, rules, watchdogs (Flask)
+│   ├── mongo/              MongoDB 8.0.38 image with the provisioning account
+│   ├── redis/              Redis 8.2.11 image, configuration and ACL bootstrap (used twice)
+│   └── couchdb/            CouchDB 3.5.3 image without the Fauxton UI
+├── tests/e2e/              end-to-end suite (every lab: benign use, exploit, patched build, reset)
+└── tools/probes/           engine probe scripts that established the engine behaviour the labs rely on
+```
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [installation](docs/installation.md) | Requirements, first start, `.env`, ports, accounts, commands, upgrading, uninstalling |
+| [architecture](docs/architecture.md) | Services, networks, the two builds, launch tickets, internal APIs, observations, completion rules, manifests, reset |
+| [lab catalogue](docs/lab-catalog.md) | Every lab with its route, parameter, objective and completion condition (generated from the manifests) |
+| [NoSQL injection fundamentals](docs/nosql-injection-fundamentals.md) | How NoSQL injection differs from SQL injection, the vulnerability categories, how parsers create operators |
+| [MongoDB query model](docs/mongodb-query-model.md) | Implicit equality and `$eq`, regex values, `null` and missing fields, server-side JavaScript and its 8.0 deprecation, time limits, schema validation, roles |
+| [aggregation pipelines](docs/aggregation-pipelines.md) | The stages NexaMart2 uses, field paths and `$$` variables, `$lookup`/`$unionWith` scope, `$out`/`$merge`, safe pipelines |
+| [Redis and CouchDB](docs/redis-and-couchdb.md) | Redis Query Engine syntax and dialects, Lua and Functions, ACLs; CouchDB Mango, collation, views over HTTP, partitions |
+| [database schema](docs/database-schema.md) | Databases, accounts, collections, validators, indexes, seed sizes, per-reset secrets, Redis keys, CouchDB documents |
+| [remediation](docs/remediation.md) | The secure implementation of every lab and the general rules behind them |
+| [security model](docs/security-model.md) | Isolation, least privilege, timing bounds, hardening, synthetic data, known limits |
+| [troubleshooting](docs/troubleshooting.md) | Ports, subnets, Docker version, memory, labs stuck in Preparing, engines not ready, resetting everything |
+
+## Tests
+
+`./nexamart2 test` runs every suite in a throwaway copy of the range: a separate Compose project
+(`nexamart2-nosqli-test`) with its own networks (`172.30.66–69.0/24`), its own volumes and random loopback ports,
+removed again when the run ends. A running range and your progress are never touched.
+
+The end-to-end lab suite checks every lab four ways: the feature works normally in both builds; the walkthrough's
+exploit makes the validator report the lab solved by the expected rule; the same exploit against the patched
+build fails, leaves the lab unsolved and leaks no target record; and a reset gives a new generation and new
+secrets while keeping progress. Blind labs extract their secrets end to end (character-class bisection, and
+timing for BLIND-02).
+
+Last full run (`./nexamart2 test`, ALL TEST SUITES PASSED):
+
+| Suite | Result |
+|---|---|
+| Compose and binding checks (`tools/verify_compose.py`) | passed |
+| Shop units (`node:test`, offline) | 27 passed |
+| Validator units (pytest, offline) | 8 passed |
+| Academy units (pytest, offline) | 130 passed, 1 skipped |
+| End-to-end: 22 labs × 4 checks, business workflows, isolation, branding, manifests | 119 passed (88 of them lab checks) |
+
+## Scope and limitations
+
+- **Local, single-user training only.** The range is designed for one learner on one machine. Ports are bound to
+  `127.0.0.1`; do not change `BIND_ADDRESS` to share it. For classroom or shared use, give each learner a
+  dedicated VM.
+- **Containers share the host kernel.** The isolation (internal networks, no host mounts, no capabilities,
+  resource limits) protects the host from the lab's intended attack surface, which is database queries. It is
+  not a sandbox for hostile code.
+- **Server-side JavaScript is enabled in MongoDB** because BOOL-02, BLIND-02 and SEC-01 need `$where`.
+  MongoDB 8.0 deprecates `$where`, `$function` and `$accumulator` but still runs them; a future major release may
+  remove them. The patched build uses no server-side JavaScript. Every lab query is bounded to 4 s.
+- **Redis licence.** The range pulls the official `redis:8.2.11-alpine` image, which is licensed under RSALv2,
+  SSPLv1 or AGPLv3. This repository references that image and does not redistribute Redis.
+- **Training integrity, not security, is at stake inside a lab.** A learner who controls a lab's queries can
+  read and change that lab's own data. That cannot reach other labs, the validator's ground truth or the host.
+
+Use this range only for authorised training on systems you own. See the
+[security model](docs/security-model.md) for details.
+
+## License
+
+[MIT](LICENSE) © 2026 Armour Infosec.
+
+The Armour Infosec name and logo are trademarks of Armour Infosec and are not licensed under the MIT
+licence. The fictional companies, people and data in this lab are invented for training.

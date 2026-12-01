@@ -1,0 +1,16 @@
+{% extends "layout.njk" %}
+{% block content %}
+<div class="auth">
+  <h1>Choose a new password</h1>
+  <p id="reset-checking">Checking your link…</p>
+  <div class="note err" id="reset-expired" hidden>This link has expired. <a href="/account/recover">Request a new one</a>.</div>
+  <form class="panel" id="reset-form" hidden>
+    <label>New password <input type="password" name="newPassword" minlength="10" required autocomplete="new-password"></label>
+    <label>Repeat it <input type="password" name="confirm" minlength="10" required autocomplete="new-password"></label>
+    <p class="note err" id="reset-error" hidden></p>
+    <button class="btn block">Save password</button>
+  </form>
+  <div class="note ok" id="reset-done" hidden>Your password was changed. <a href="/account/login">Sign in</a>.</div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/reset.js"></script>{% endblock %}

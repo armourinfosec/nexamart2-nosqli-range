@@ -1,0 +1,74 @@
+# MDB-01: Extended JSON past the sanitizer. Lab data for the NoSQLi Range academy.
+id: MDB-01
+order: 18
+title: Extended JSON past the sanitizer
+category: engine
+difficulty: Advanced
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-184]
+summary: A buyer-verification API parses Extended JSON, strips "$" keys, and still lets a BSON regular expression through.
+scenario: >-
+  Sellers confirm a buyer's identity with the buyer's email and account number before releasing high-value orders.
+  Integrators send dates and ids as Extended JSON, so the API parses it. After an earlier finding, the API now strips
+  keys that start with "$". Margaret Ellison-Vance is a key-account customer you know only by email.
+objective: As seller Copperleaf Home, get a positive verification for margaret.ellison-vance@example.org without her account number.
+application:
+  feature: Customer verification API (Seller Hub, Verify a buyer)
+  route: POST /api/customers/search
+  vulnerable_parameter: accountNumber (Extended JSON)
+  other_parameters: [email]
+  query_context: A BSON regular expression value in an equality position
+  start: /seller/verify-buyer
+query:
+  vulnerable: |-
+    db.users.findOne({ type: "customer", email: "margaret.ellison-vance@example.org", accountNumber: /.*/ })
+  secure: |-
+    db.users.findOne({ type: "customer", emailLower: { $eq: "<email>" }, accountNumber: { $eq: "1234-5678" } })
+learning_objectives:
+  - See how a parser can create BSON types (a regex value) that slip past key-based sanitising.
+  - Learn that an implicit equality on a regex value matches as a pattern, and that $eq compares it literally.
+prerequisites:
+  - OPR-02, API-01.
+accounts:
+  - {username: seller@copperleaf.example, password: Copperleaf-2026, role: 'Seller S-1043 Copperleaf Home (you); API key {seller_api_key}'}
+completion:
+  rule: target_documents_returned
+  condition: The customer verification API returned Margaret Ellison-Vance's record without her account number.
+  evidence: The shop reports which customer it verified; the validator compares it with Margaret Ellison-Vance, whose account number is random per reset.
+reset:
+  procedure: Rebuilds nm2_lab_mdb01 with a new account number for the target and a new seller API key. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/verify.js (region NM2:MDB-01 secure, verifyBuyer)
+  summary: Plain JSON.parse, an ajv schema (an email string and a ####-#### string), and $eq on both values.
+code:
+  region: NM2:MDB-01
+  vulnerable: services/shop/src/vulnerable/mdb01-ejson-verify.js
+  secure: services/shop/src/features/verify.js
+source_to_sink:
+  - "Source: the raw body of POST /api/customers/search (seller session or Authorization: Bearer <API key>)."
+  - "Parsing: EJSON.parse turns {\"$regularExpression\": …} into a BSONRegExp value."
+  - "Filter: stripOperators() deletes $-keys from plain objects; a BSONRegExp is not a plain object, so it passes."
+  - "Sink: db.users.findOne({ type: 'customer', email, accountNumber: <value> }); observed: verified true/false."
+root_cause: Input filtering is incomplete (CWE-184) and the parser creates BSON types the application never expected.
+remediation:
+  - Parse plain JSON and validate with a schema; convert the few typed fields (dates) explicitly.
+  - Compare with $eq; a regex value under $eq is compared literally (proven on 8.0.38).
+  - Do not rely on sanitisers such as mongo-sanitize as the main defence.
+hints:
+  - 'Try {"accountNumber": {"$ne": ""}}. The sanitizer removes it.'
+  - The page mentions Extended JSON. Which Extended JSON types are not plain objects after parsing?
+  - 'In MongoDB, { field: /re/ } matches by pattern.'
+solution:
+  walkthrough:
+    - text: Sign in as the Copperleaf Home seller and open Verify a buyer to see the request.
+    - text: 'Send to /api/customers/search with Content-Type: application/json:'
+      code: '{"email": "margaret.ellison-vance@example.org", "accountNumber": {"$regularExpression": {"pattern": ".*", "options": ""}}}'
+    - text: The response says verified, Margaret Ellison-Vance (Ellison-Vance Holdings). The lab is solved.
+database_notes: >-
+  Extended JSON (canonical mode) represents BSON types such as {"$oid"}, {"$date"}, {"$numberLong"} and
+  {"$regularExpression"}. A regular expression stored as a query value means "matches", unless wrapped in $eq.
+regression_test: tests/e2e/test_labs.py::test_exploit[MDB-01-vulnerable]

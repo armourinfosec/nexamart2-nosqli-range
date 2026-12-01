@@ -1,0 +1,22 @@
+{% extends "layout.njk" %}
+{% block content %}
+<h1>Track an order</h1>
+{% if order %}
+<div class="panel">
+  <h2>Order {{ order.orderNumber }}</h2>
+  <p class="status s-{{ order.status }}">{{ order.status | capitalize }}</p>
+  <dl class="facts"><dt>Placed</dt><dd>{{ order.placedAt | date }}</dd><dt>For</dt><dd>{{ order.billing.name }}</dd>
+    <dt>Items</dt><dd>{{ order.itemNames | join(', ') }}</dd><dt>Total</dt><dd>{{ order.totals.totalCents | money }}</dd>
+    <dt>Tracking</dt><dd>{{ order.fulfilment.tracking or 'Not yet shipped' }}</dd></dl>
+  <p><a href="/orders/track">Track another order</a></p>
+</div>
+{% else %}
+{% if notFound %}<div class="note err" role="alert">We couldn't find an order with that number and email address. Check both and try again.</div>{% endif %}
+<form class="panel narrow" method="get" action="/orders/track">
+  <p>Enter your order number and the email address you used at checkout. No account needed.</p>
+  <label>Order number <input name="order" placeholder="NM2-000000" value="{{ orderValue }}" required></label>
+  <label>Email address <input type="email" name="email" required></label>
+  <button class="btn">Track order</button>
+</form>
+{% endif %}
+{% endblock %}

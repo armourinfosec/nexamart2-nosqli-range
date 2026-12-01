@@ -1,0 +1,23 @@
+{
+  "name": "nexamart2-shop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NexaMart2 marketplace (business application of the NexaMart2 NoSQLi Range)",
+  "license": "MIT",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "express": "5.3.0",
+    "helmet": "8.3.0",
+    "mongodb": "7.9.1",
+    "nunjucks": "3.2.4",
+    "redis": "6.4.0"
+  }
+}

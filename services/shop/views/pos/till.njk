@@ -1,0 +1,9 @@
+{% extends "layout.njk" %}
+{% block content %}
+<div class="panel"><p class="eyebrow">{{ store.name }} · till open</p><h1>Hello, {{ user.name.first }}</h1>
+  <p>Scan an item or look up an order to start a sale.</p></div>
+<h2 class="section">Recent in-store sales</h2>
+<table class="tbl"><thead><tr><th>Order</th><th>Time</th><th>Items</th><th>Total</th></tr></thead><tbody>
+{% for o in recent %}<tr><td>{{ o.orderNumber }}</td><td>{{ o.placedAt | date(true) }}</td><td>{{ o.itemNames | join(', ') | truncate(50) }}</td><td>{{ o.totals.totalCents | money }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

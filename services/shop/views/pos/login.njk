@@ -1,0 +1,14 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField %}
+{% block content %}
+<div class="auth">
+  <h1>Store till sign-in</h1>
+  {% if error %}<div class="note err" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/store/pos" class="panel">{{ csrfField(csrf) }}
+    <label>Name <input name="username" placeholder="first.last" required autocomplete="username"></label>
+    <label>PIN <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+    <button class="btn block">Open till</button>
+  </form>
+  <p class="muted small">Five wrong PINs lock the till account for 15 minutes.</p>
+</div>
+{% endblock %}

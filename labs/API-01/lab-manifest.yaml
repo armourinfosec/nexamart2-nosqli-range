@@ -1,0 +1,70 @@
+# API-01: Upcoming products in the search API. Lab data for the NoSQLi Range academy.
+id: API-01
+order: 11
+title: Upcoming products in the search API
+category: json-api
+difficulty: Beginner
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-915]
+summary: The product search API spreads the client's JSON filters over the server's own conditions.
+scenario: >-
+  The search page and the mobile app call a JSON API. NexaMart2 has a dozen products that are not released yet;
+  the shop must never list them.
+objective: Make the search API return unreleased (upcoming) products.
+application:
+  feature: Product search API
+  route: POST /api/products/search
+  vulnerable_parameter: filters (JSON object)
+  other_parameters: [q, sort]
+  query_context: Object spread of the client's filters after the server's status and audience keys
+  start: /search
+query:
+  vulnerable: |-
+    db.products.find({ status: "upcoming", audience: "consumer" }).sort({ "rating.count": -1 }).limit(24)
+  secure: |-
+    db.products.find({ status: "published", audience: "consumer", categoryId: { $eq: "<category>" } }).limit(24)
+learning_objectives:
+  - See how object spread lets client JSON replace server-controlled query keys (mass assignment into a query).
+  - Read an API's request to learn the database's field names.
+prerequisites:
+  - Sending JSON requests with a proxy.
+accounts:
+  - {username: (none), password: (none), role: Guest visitor}
+completion:
+  rule: target_documents_returned
+  condition: The search API returned at least one upcoming product.
+  evidence: The shop reports the ids of the products it returned; the validator compares them with the upcoming products.
+reset:
+  procedure: Rebuilds nm2_lab_api01. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/storefront.js (region NM2:API-01 secure, searchProducts)
+  summary: An ajv schema allows category, brand, price range and stock filters only; the filter is built field by field and status and audience are never client-controlled.
+code:
+  region: NM2:API-01
+  vulnerable: services/shop/src/vulnerable/api01-product-search.js
+  secure: services/shop/src/features/storefront.js
+source_to_sink:
+  - "Source: filters in the JSON body of POST /api/products/search (the page sends database field names such as categoryId)."
+  - "Sink: { status: 'published', audience: 'consumer', ...filters } passed to db.products.find()."
+  - "Observed: the products in the JSON response."
+root_cause: Spreading client JSON after the server's keys lets the client replace them; the page already sends database field names, which tells you how.
+remediation:
+  - Validate the body with a schema (additionalProperties false) and build the query from known fields.
+  - Never spread or merge client objects into a query.
+hints:
+  - Search on the Search page and look at the JSON the page sends.
+  - Filters use the database's own field names. What field decides whether a product is shown?
+  - A later key in an object literal replaces an earlier one.
+solution:
+  walkthrough:
+    - text: 'Send to /api/products/search:'
+      code: '{"q": "", "filters": {"status": "upcoming"}}'
+    - text: 'The query becomes db.products.find({ status: "upcoming", audience: "consumer" }). Twelve unreleased products come back and the lab is solved. {"status": {"$ne": "published"}} works too.'
+database_notes: >-
+  The order of keys in a MongoDB filter does not change its meaning, but in JavaScript the last duplicate key in an
+  object literal wins before the filter ever reaches the driver.
+regression_test: tests/e2e/test_labs.py::test_exploit[API-01-vulnerable]

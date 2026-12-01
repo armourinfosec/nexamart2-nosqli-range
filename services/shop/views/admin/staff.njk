@@ -1,0 +1,7 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Staff</h1>
+<table class="tbl"><thead><tr><th>Name</th><th>Username</th><th>Team</th><th>Roles</th><th>Region / store</th><th>Last sign-in</th></tr></thead><tbody>
+{% for s in staff %}<tr><td>{{ s.name.first }} {{ s.name.last }}</td><td>{{ s.username }}</td><td>{{ s.team }}</td><td>{{ s.roles | join(', ') }}</td><td>{{ s.region or '' }} {{ s.storeId or '' }}</td><td>{{ s.lastLoginAt | date }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title or 'NexaMart2' }}</title>
+  <meta name="csrf-token" content="{{ csrf }}">
+  <link rel="icon" type="image/svg+xml" href="/static/img/nexamart2-mark.svg">
+  <link rel="stylesheet" href="/static/css/shop.css">
+  <script src="/static/js/app.js" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+  <div class="strip"><div class="wrap">
+    <span>Free standard delivery on orders over $50</span>
+    <nav><a href="/orders/track">Track an order</a><a href="/support">Help centre</a><a href="/giftcards">Gift cards</a><a href="/partners">Partners</a><a href="/seller">Sell on NexaMart2</a></nav>
+  </div></div>
+  <header class="masthead"><div class="wrap">
+    <a class="logo" href="/" aria-label="NexaMart2 home"><img src="/static/img/nexamart2-mark.svg" alt="" width="34" height="34"><span>NexaMart<b>2</b></span></a>
+    <form class="searchbar" action="/search" method="get" role="search" data-suggest>
+      <select name="category" aria-label="Department"><option value="">All</option>{% for c in categories %}<option value="{{ c[0] }}">{{ c[1] }}</option>{% endfor %}</select>
+      <input type="search" name="q" placeholder="Search products, brands and more" autocomplete="off" aria-label="Search">
+      <button type="submit">Search</button>
+      <ul class="suggest" hidden></ul>
+    </form>
+    <nav class="account">
+      {% if user %}
+        {% if isStaff %}<a href="/admin">Back office</a>{% else %}<a href="/dashboard">Hi, {{ user.name.first }}</a>{% endif %}
+        <form action="/account/logout" method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="linkish">Sign out</button></form>
+      {% else %}
+        <a href="/account/login">Sign in</a><a href="/account/register">Create account</a>
+      {% endif %}
+      <a class="cart" href="/cart">Cart <span class="count">{{ cartCount }}</span></a>
+    </nav>
+  </div></header>
+  <nav class="catnav"><div class="wrap">
+    {% for c in categories %}<a href="/products?category={{ c[0] }}"{% if query.category == c[0] %} class="on"{% endif %}>{{ c[1] }}</a>{% endfor %}
+    <a href="/deals" class="deal">Deals</a><a href="/drops/aurora-x2-launch" class="deal">Drops</a>
+  </div></nav>
+  <main class="wrap page">{% block content %}{% endblock %}</main>
+  <footer class="footer"><div class="wrap cols">
+    <div><h4>Shop</h4><a href="/products">All products</a><a href="/deals">Deals</a><a href="/giftcards">Gift cards</a><a href="/drops/aurora-x2-launch">Limited releases</a></div>
+    <div><h4>Help</h4><a href="/support">Help centre</a><a href="/orders/track">Track an order</a><a href="/support/articles/returns">Returns</a><a href="/support/articles/delivery">Delivery</a></div>
+    <div><h4>Business</h4><a href="/seller">Seller Hub</a><a href="/partners">Affiliate programme</a><a href="/admin/login">Staff sign-in</a><a href="/store/pos">Store till</a></div>
+    <div><h4>NexaMart2 Inc.</h4><p>1200 Lantern Way, Easton, NY</p><p>Store owner: <a href="mailto:admin@nexamart2.example">admin@nexamart2.example</a></p><p>Customer care: +1-555-0100</p></div>
+  </div><div class="wrap legal">© 2026 NexaMart2 Inc. All rights reserved. Prices in USD.</div></footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

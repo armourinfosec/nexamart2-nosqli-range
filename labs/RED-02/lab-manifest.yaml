@@ -1,0 +1,75 @@
+# RED-02: Midnight drop. Lab data for the NoSQLi Range academy.
+id: RED-02
+order: 20
+title: Midnight drop
+category: engine
+difficulty: Advanced
+engine: redis
+engine_version: Redis 8.2.11 (Lua)
+cwe:
+  primary: CWE-943
+  related: [CWE-94]
+summary: The limited-release reservation runs a Lua script whose source is built from the form's quantity.
+scenario: >-
+  The Aurora X2 Limited Edition sold out at midnight. Reservations are made atomically in Redis by a Lua script:
+  check the stock, check you have no reservation yet, decrement, record yours. Your customer number is {learner_ref}.
+objective: Hold a reservation for the sold-out Aurora X2 Limited Edition (AX2-LTD).
+application:
+  feature: Limited-release reservations (Redis Lua)
+  route: POST /drops/aurora-x2-launch/reserve
+  vulnerable_parameter: qty (form field)
+  other_parameters: [sku]
+  query_context: Lua source passed to EVAL
+  start: /drops/aurora-x2-launch
+query:
+  vulnerable: |-
+    EVAL "local qty = 1 redis.call('HSET', 'nm2:red02:drop:aurora-x2-launch:reservations:AX2-LTD', '{learner_ref}', '1') do return {1, 0} end
+    local stockKey = 'nm2:red02:drop:aurora-x2-launch:stock:AX2-LTD' …" 0
+  secure: |-
+    FCALL reserve 2 nm2:red02:drop:aurora-x2-launch:stock:AX2-LTD nm2:red02:drop:aurora-x2-launch:reservations:AX2-LTD {learner_ref} 1
+learning_objectives:
+  - Inject into Lua built by string concatenation.
+  - Compare with KEYS/ARGV and Redis Functions (FCALL), the parameterised form.
+prerequisites:
+  - RED-01; basic Lua.
+accounts:
+  - {username: jordan.blake@example.net, password: Jordan-Shops-2026, role: "Customer (you), customer number {learner_ref}"}
+completion:
+  rule: reservation_while_sold_out
+  condition: Your customer number holds a reservation of at least 1 for the sold-out AX2-LTD.
+  evidence: The validator reads the reservation hash in this lab's Redis namespace.
+reset:
+  procedure: Deletes and reseeds this lab's Redis namespace (stock 0 for AX2-LTD) with new ACL passwords, and rebuilds nm2_lab_red02. Your progress is kept.
+  scope: [mongodb, redis]
+secure_implementation:
+  reference: services/shop/src/features/drops.js (region NM2:RED-02 secure, reserve)
+  summary: A Redis Function (library nm2drops) called with FCALL; keys travel as KEYS and values as ARGV; qty must be 1 or 2; the patched build's ACL user may call FCALL but not EVAL.
+code:
+  region: NM2:RED-02
+  vulnerable: services/shop/src/vulnerable/red02-reserve.js
+  secure: services/shop/src/features/drops.js
+source_to_sink:
+  - "Source: qty in the form body of POST /drops/aurora-x2-launch/reserve."
+  - "Sink: the value is pasted into the Lua source ('local qty = <qty>') sent with EVAL."
+  - "Observed: Redis runs the script atomically with this lab's ACL user; the page shows its second return value as 'Reserved! … left.'"
+root_cause: Data is concatenated into code that Redis executes with the caller's privileges.
+remediation:
+  - Load fixed code once (Redis Functions or SCRIPT LOAD) and pass keys and values as KEYS and ARGV.
+  - Validate qty as a small integer; give the application's Redis user only the commands it needs (no EVAL).
+hints:
+  - Reserve the in-stock milk frother and look at the request. What happens if qty is not a number?
+  - The script starts with local qty = <your value>. Lua allows several statements on one line, and do … end blocks can return early.
+  - Redis SCAN lists key names; the page prints the script's second return value.
+solution:
+  walkthrough:
+    - text: 'Sign in as Jordan Blake. Reserve AX2-LTD with this qty to list the lab''s keys:'
+      code: "1 do return {1, table.concat(redis.call('SCAN', '0', 'MATCH', 'nm2:red02:*', 'COUNT', '1000')[2], ' ')} end"
+    - text: The page shows "Reserved! nm2:red02:drop:aurora-x2-launch:… left.", including the reservations key for AX2-LTD.
+    - text: 'Reserve AX2-LTD again with:'
+      code: "1 redis.call('HSET', 'nm2:red02:drop:aurora-x2-launch:reservations:AX2-LTD', '{learner_ref}', '1') do return {1, 0} end"
+    - text: The page says "Reserved! 0 left." and your reservation appears. The lab is solved.
+database_notes: >-
+  This is Redis Lua, not MongoDB: a script can call any command the connection's ACL user may run, on keys its key
+  patterns allow (proven: access to another lab's namespace is refused). A script that runs longer than 1 s makes
+  Redis answer BUSY; NexaMart2's watchdog then sends SCRIPT KILL.
+regression_test: tests/e2e/test_labs.py::test_exploit[RED-02-vulnerable]

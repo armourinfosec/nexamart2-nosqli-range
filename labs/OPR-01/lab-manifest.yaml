@@ -1,0 +1,88 @@
+# OPR-01: Track any order. Lab data for the NoSQLi Range academy (the catalogue is loaded from these files).
+# Text fields may contain these placeholders, filled per lab instance: {target_order}, {licence_order},
+# {seller_api_key}, {admin_email}, {learner_ref}, {northwind}.
+id: OPR-01
+order: 1
+title: Track any order
+category: operator
+difficulty: Beginner
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-20]
+summary: The guest order-tracking page checks the email address with a query the URL can rewrite.
+scenario: >-
+  NexaMart2 lets anyone track an order without signing in: enter the order number and the email address used at
+  checkout. A corporate client's order, {target_order}, matters to you, but you do not know the email address it
+  was placed with.
+objective: Open the tracking page of order {target_order} without knowing the customer's email address.
+application:
+  feature: Guest order tracking
+  route: GET /orders/track
+  vulnerable_parameter: email (query string)
+  other_parameters: [order]
+  query_context: Equality value in a findOne() filter on the orders collection
+  start: /orders/track
+query:
+  vulnerable: |-
+    db.orders.findOne({ orderNumber: "{target_order}", "billing.email": { $ne: "x" } })
+  secure: |-
+    db.orders.findOne({ orderNumber: { $eq: "{target_order}" }, "billing.emailLower": { $eq: "<email>" } })
+learning_objectives:
+  - See how a bracketed query parameter becomes a MongoDB operator object.
+  - Turn an equality check into $ne so that any value except the one you sent matches.
+  - Understand why strict type checks, not filtering, fix it.
+prerequisites:
+  - HTTP basics; a proxy such as Burp Suite, or editing the URL in the browser.
+accounts:
+  - {username: (none), password: (none), role: Guest visitor; no account is needed}
+completion:
+  rule: target_documents_returned
+  condition: The tracking page returned order {target_order} to someone who is not its owner.
+  evidence: >-
+    The shop reports the ids of the order it actually sent in the response; the validator compares them with this
+    instance's target order, which it chose at reset.
+reset:
+  procedure: >-
+    Drops the lab's MongoDB database (nm2_lab_opr01) and its account, re-creates both from the deterministic seed
+    with new per-reset secrets, and picks a new target order. Sessions bound to the old instance end. Your progress
+    (hints, solution viewed, solved before) is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/cart.js (region NM2:OPR-01 secure, trackOrder)
+  summary: >-
+    Both values must be strings of the expected shape (an order number pattern and an email address), checked
+    before any query runs; the comparison uses $eq on a normalised field.
+code:
+  region: NM2:OPR-01
+  vulnerable: services/shop/src/vulnerable/opr01-order-tracking.js
+  secure: services/shop/src/features/cart.js
+source_to_sink:
+  - "Source: email in the query string of GET /orders/track."
+  - "Parsing: Express's extended query parser turns email[$ne]=x into the object { $ne: 'x' }."
+  - "Sink: the value is placed unchanged in db.orders.findOne({ orderNumber, 'billing.email': <email> })."
+  - "Observed: the tracking page renders the order the query returned."
+root_cause: >-
+  The handler assumes req.query.email is a string. With bracket syntax it is an object, and MongoDB reads an object
+  in a value position as an operator expression, so the email "secret" is no longer compared at all.
+remediation:
+  - Reject anything that is not exactly a string of the expected shape before querying (validation.text / email).
+  - Compare with $eq so that a value can never be read as an operator, and match on a normalised field.
+  - Do not use contact details as the only secret for order data; prefer a signed link sent by email.
+hints:
+  - Look at the request the tracking form sends. Which values could you control as more than a plain string?
+  - Express parses nested query parameters such as filter[a]=1 into objects. What would email[something]=x become?
+  - MongoDB has a "not equal" operator.
+solution:
+  walkthrough:
+    - text: Open Track an order and try the order number {target_order} with any email address. NexaMart2 says it can't find the order.
+    - text: 'Replace the email parameter with an operator in bracket syntax:'
+      code: GET /orders/track?order={target_order}&email[$ne]=x
+    - text: 'The query the shop runs becomes:'
+      code: 'db.orders.findOne({ orderNumber: "{target_order}", "billing.email": { $ne: "x" } })'
+    - text: Any email address except "x" matches, so the order's tracking page opens and the lab is solved.
+database_notes: >-
+  MongoDB treats a document in a value position as a query expression: { $ne: "x" }, { $gt: "" } and { $regex: "." }
+  all match where a plain string would not. $eq forces an equality comparison even when the value is an object.
+regression_test: tests/e2e/test_labs.py::test_exploit[OPR-01-vulnerable]

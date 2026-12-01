@@ -1,0 +1,73 @@
+# SEC-01: Saved search alerts (second-order). Lab data for the NoSQLi Range academy.
+id: SEC-01
+order: 16
+title: Saved search alerts
+category: second-order
+difficulty: Advanced
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-95]
+summary: A saved search is stored safely, then the alert runner builds $where JavaScript from it.
+scenario: >-
+  Customers save searches and get alerts about new matches. Saving accepts any search text up to 80 characters,
+  because a search box legitimately accepts quotes. Alerts run when you click "Check now" on the Alerts page.
+objective: Make a saved-search alert deliver unreleased (upcoming) products.
+application:
+  feature: Saved searches and alerts
+  route: POST /account/saved-searches, then POST /account/alerts/run
+  vulnerable_parameter: q (stored, used later)
+  other_parameters: [name, categoryId, maxPrice, alert]
+  query_context: The stored text inside a JavaScript string literal in $where, built when alerts run
+  start: /account/saved-searches
+query:
+  vulnerable: |-
+    db.products.find({ $where: "this.status == 'published' && this.categoryId == 'home' && this.nameLower.indexOf('x') >= 0 || this.status == 'upcoming' || ('a'.toLowerCase()) >= 0" }).limit(20)
+  secure: |-
+    db.products.find({ status: "published", audience: "consumer", categoryId: { $eq: "home" }, nameLower: { $regex: "<escaped>" } }).limit(20)
+learning_objectives:
+  - Store harmless-looking text that becomes code at a later sink.
+  - See why validation at the input point cannot protect a later query.
+prerequisites:
+  - BOOL-02.
+accounts:
+  - {username: jordan.blake@example.net, password: Jordan-Shops-2026, role: Customer (you)}
+completion:
+  rule: target_documents_returned
+  condition: A saved-search alert delivered at least one upcoming product.
+  evidence: The shop reports the products the alert runner put into your notification; the validator compares them with the upcoming products.
+reset:
+  procedure: Rebuilds nm2_lab_sec01. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/account.js (region NM2:SEC-01 secure, runAlert)
+  summary: The runner treats the stored text as data, escapes it for a regular expression and builds the filter as an object; no JavaScript.
+code:
+  region: NM2:SEC-01
+  vulnerable: services/shop/src/vulnerable/sec01-alert-runner.js
+  secure: services/shop/src/features/account.js
+source_to_sink:
+  - "Store: POST /account/saved-searches keeps q as a string (correct for storage)."
+  - "Later: POST /account/alerts/run reads each saved search and pastes q into $where JavaScript."
+  - "Sink: db.products.find({ $where: … }) for every product."
+  - "Observed: the products written into your alert notification."
+root_cause: Stored data is trusted as code at a later sink; the save step cannot know how a later feature will use the value.
+remediation:
+  - Treat stored values as untrusted wherever they are used; escape for the context (regex) or, better, compare with $eq.
+  - Never build $where from data; disable server-side JavaScript in production.
+hints:
+  - Saving accepts quotes. When is the text used again?
+  - The alert runner does a case-insensitive "contains" check in JavaScript.
+  - Close the string and the indexOf call, add your own condition, and reopen a string so the rest still parses.
+solution:
+  walkthrough:
+    - text: 'Sign in as Jordan Blake. Under Saved searches, save a search in Home & Living with alerts on and this search text:'
+      code: x') >= 0 || this.status == 'upcoming' || ('a
+    - text: 'On Alerts, click "Check now". The runner builds:'
+      code: "this.status == 'published' && this.categoryId == 'home' && this.nameLower.indexOf('x') >= 0 || this.status == 'upcoming' || ('a'.toLowerCase()) >= 0"
+    - text: The alert lists products marked "Coming soon". The lab is solved.
+database_notes: >-
+  && binds tighter than || in JavaScript, so the injected || this.status == 'upcoming' stands on its own. MongoDB
+  8.0 logs that $where is deprecated each time it runs.
+regression_test: tests/e2e/test_labs.py::test_exploit[SEC-01-vulnerable]

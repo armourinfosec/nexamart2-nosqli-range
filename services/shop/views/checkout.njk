@@ -1,0 +1,24 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField %}
+{% block content %}
+<h1>Checkout</h1>
+{% if error %}<div class="note err" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/checkout" class="cartgrid">{{ csrfField(csrf) }}
+  <section class="panel">
+    <h3>Delivery</h3>
+    {% for a in addresses %}<label class="radio"><input type="radio" name="address" value="{{ a._id }}"{% if a.isDefault %} checked{% endif %}> {{ a.label }}: {{ a.line1 }}, {{ a.city }} {{ a.postalCode }}</label>{% else %}<p>No saved address. <a href="/account/addresses">Add one</a>.</p>{% endfor %}
+    <h3>Payment</h3>
+    <label class="radio"><input type="radio" checked disabled> Card on file ending 4242</label>
+    <label>Gift card (optional) <input name="giftCard" placeholder="NM2G-XXXX-XXXX-XXXX" autocomplete="off"></label>
+    <p class="muted small">A gift card balance is used first; the rest goes to your card.</p>
+  </section>
+  <aside class="panel">
+    <h3>{{ cart.items.length }} item{{ 's' if cart.items.length != 1 }}</h3>
+    <ul class="plain">{% for i in cart.items %}<li>{{ i.qty }} × {{ i.name }}</li>{% endfor %}</ul>
+    <dl class="sum"><dt>Subtotal</dt><dd>{{ t.subtotalCents | money }}</dd>{% if coupon %}<dt>Discount ({{ coupon.code }})</dt><dd>−{{ t.discountCents | money }}</dd>{% endif %}
+      <dt>Shipping</dt><dd>{% if t.shippingCents %}{{ t.shippingCents | money }}{% else %}Free{% endif %}</dd><dt>Tax</dt><dd>{{ t.taxCents | money }}</dd>
+      <dt class="tot">Total</dt><dd class="tot">{{ t.totalCents | money }}</dd></dl>
+    <button class="btn block">Place order</button>
+  </aside>
+</form>
+{% endblock %}

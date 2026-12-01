@@ -1,0 +1,23 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import accountNav %}
+{% block content %}
+<div class="acct">
+  {{ accountNav(path) }}
+  <section>
+    <h1>Your orders</h1>
+    <form class="row" method="get" action="/account/orders">
+      <input type="search" name="q" value="{{ q }}" placeholder="Search by order number or product" aria-label="Search your orders">
+      <button class="btn small">Search</button>{% if q %} <a href="/account/orders">Clear</a>{% endif %}
+    </form>
+    <div class="filterbar" id="order-filter" data-style="{{ queryStyle }}">
+      <span>Show:</span>
+      {% for s in ['processing', 'shipped', 'delivered', 'cancelled'] %}<label class="check"><input type="checkbox" value="{{ s }}"> {{ s | capitalize }}</label>{% endfor %}
+    </div>
+    <table class="tbl" id="orders-table"><thead><tr><th>Order</th><th>Placed</th><th>Items</th><th>Status</th><th>Total</th></tr></thead><tbody>
+    {% for o in orders %}<tr><td><a href="/account/orders/{{ o.orderNumber }}">{{ o.orderNumber }}</a></td><td>{{ o.placedAt | date }}</td><td>{{ o.itemNames | join(', ') | truncate(60) }}</td><td>{{ o.status | capitalize }}</td><td>{{ o.totals.totalCents | money }}</td></tr>
+    {% else %}<tr><td colspan="5">{% if q %}No orders match “{{ q }}”.{% else %}No orders yet.{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/orders.js"></script>{% endblock %}

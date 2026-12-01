@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Accounts{% endblock %}
+{% block content %}
+<h1>Accounts</h1>
+<p class="muted">The synthetic accounts you sign in with. They are yours in every lab instance; the people, orders and
+  companies you target are fictional, and their secrets are random and change at every reset.</p>
+
+<section class="card card-pad page-block">
+  <h2>Your accounts</h2>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead><tr><th>Account</th><th>Password</th><th class="hide-sm">Sign in at</th><th>Role</th><th class="hide-sm">Used in</th></tr></thead>
+      <tbody>
+        {% for a in accounts %}
+          <tr>
+            <td><code>{{ a.username }}</code><span class="small muted show-sm">{{ a.kind }} · {{ a.labs }}</span></td>
+            <td><code>{{ a.password }}</code></td>
+            <td class="hide-sm"><a href="{{ settings.shop_public_url }}{{ a.login }}" target="_blank" rel="noopener">{{ a.login }}</a></td>
+            <td>{{ a.role }}<span class="small muted">{{ a.kind }}</span></td>
+            <td class="hide-sm">{{ a.labs }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="grid halves">
+  <section class="card card-pad">
+    <h2>Where to sign in</h2>
+    <dl class="facts">
+      <dt>Staff (back office)</dt><dd><a href="{{ settings.shop_public_url }}/admin/login" target="_blank" rel="noopener">{{ settings.shop_public_url }}/admin/login</a></dd>
+      <dt>Customers, sellers, affiliates</dt><dd><a href="{{ settings.shop_public_url }}/account/login" target="_blank" rel="noopener">{{ settings.shop_public_url }}/account/login</a></dd>
+    </dl>
+    <p class="small muted">Everything runs on 127.0.0.1:8680. Launch a lab from its page first, so you sign in to that
+      lab's own copy of the store.</p>
+  </section>
+  <section class="card card-pad">
+    <h2>About the targets</h2>
+    <ul class="clean">
+      <li>Every other customer, seller, staff member and order is fictional seed data.</li>
+      <li>Target secrets (order numbers, codes, keys, password hashes) are random per reset: read them from the lab, never from a previous run.</li>
+      <li>Mail NexaMart2 sends to your own addresses appears in the <a href="{{ url_for('academy.mailbox') }}">Mailbox</a>.</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}

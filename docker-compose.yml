@@ -1,0 +1,331 @@
+# NexaMart2 NoSQLi Range
+#
+# INTENTIONALLY VULNERABLE SECURITY TRAINING ENVIRONMENT. Run it on your own machine only.
+#
+#   ./nexamart2 up     build and start   NexaMart2 (shop)       http://127.0.0.1:8680
+#                                        NoSQLi Range academy   http://127.0.0.1:8690
+#   ./nexamart2 down   stop and remove containers, networks, volumes and the range's images
+#
+# Isolation model (docs/security-model.md):
+#   * Only `gateway` publishes ports, and only on 127.0.0.1 (BIND_ADDRESS).
+#   * front, core and data are internal networks with an isolated bridge gateway (Docker Engine 28+):
+#     no route to the internet, the host, host services, cloud metadata or outside DNS.
+#   * The databases (mongo, redis-search, redis-drops, docstore) sit on `data` only, with authentication on.
+#   * Two builds of the same shop image run side by side: `shop` (vulnerable) and `shop-secure` (patched).
+#     The gateway picks one from the nexamart2_build cookie set when a lab is launched.
+#   * No host bind mounts, no Docker socket, every container drops all capabilities.
+name: nexamart2-nosqli-range
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  init: true
+  labels:
+    org.nexamart2.purpose: intentionally-vulnerable-training
+
+x-tokens: &tokens
+  OBSERVER_TOKEN: ${OBSERVER_TOKEN:-nexamart2-local-observer-token}
+  ACADEMY_TOKEN: ${ACADEMY_TOKEN:-nexamart2-local-academy-token}
+  SHOP_CONTROL_TOKEN: ${SHOP_CONTROL_TOKEN:-nexamart2-local-shop-control-token}
+  TICKET_KEY: ${TICKET_KEY:-nexamart2-local-ticket-key}
+
+x-limits: &limits
+  LAB_MAX_QUERY_MS: ${LAB_MAX_QUERY_MS:-4000}
+  LAB_MAX_JS_QUERIES: ${LAB_MAX_JS_QUERIES:-2}
+  SHOP_PUBLIC_URL: http://127.0.0.1:${APP_PORT:-8680}
+  ACADEMY_PUBLIC_URL: http://127.0.0.1:${DASHBOARD_PORT:-8690}
+
+x-shop: &shop
+  <<: *hardening
+  build: { context: ., dockerfile: services/shop/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+  image: nexamart2-nosqli-range/shop:1.0
+  read_only: true
+  user: "10001:10001"
+  tmpfs:
+    - /tmp:size=16m,uid=10001,gid=10001,mode=1777
+  networks: [front, core, data]
+  pids_limit: 128
+  cpus: 0.75
+  mem_limit: 256m
+  memswap_limit: 256m
+  depends_on:
+    validator: { condition: service_healthy }
+
+x-shop-env: &shop-env
+  <<: [*tokens, *limits]
+  SHOP_SECRET_KEY: ${SHOP_SECRET_KEY:-nexamart2-local-shop-secret}
+  VALIDATOR_URL: http://validator:7100
+  MONGO_HOST: mongo:27017
+  REDIS_SEARCH_HOST: redis-search:6379
+  REDIS_DROPS_HOST: redis-drops:6379
+  COUCHDB_URL: http://docstore:5984
+  REDIS_SHOP_PASSWORD: ${REDIS_SHOP_PASSWORD:-nexamart2-local-redis-shop}
+
+x-python: &python
+  <<: *hardening
+  build: { context: ., dockerfile: services/python/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+  image: nexamart2-nosqli-range/python:1.0
+  read_only: true
+  user: "10001:10001"
+  tmpfs:
+    - /tmp:size=32m,uid=10001,gid=10001,mode=1777
+
+services:
+  # ------------------------------------------------------------------ the only published service
+  gateway:
+    <<: *hardening
+    build: { context: ., dockerfile: services/gateway/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    image: nexamart2-nosqli-range/gateway:1.0
+    read_only: true
+    user: "101:101"
+    tmpfs:
+      - /tmp:size=16m,uid=101,gid=101,mode=0700
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT-8680}:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:${DASHBOARD_PORT-8690}:8090"
+    networks: [edge, front]
+    pids_limit: 32
+    cpus: 0.25
+    mem_limit: 64m
+    depends_on:
+      shop: { condition: service_healthy }
+      shop-secure: { condition: service_healthy }
+      academy: { condition: service_healthy }
+
+  # ------------------------------------------------------------------ NexaMart2, two builds of one image
+  shop:
+    <<: *shop
+    environment:
+      <<: *shop-env
+      NEXAMART2_BUILD: vulnerable
+
+  shop-secure:
+    <<: *shop
+    environment:
+      <<: *shop-env
+      NEXAMART2_BUILD: secure
+
+  # ------------------------------------------------------------------ training dashboard
+  academy:
+    <<: *python
+    command: ["gunicorn", "--workers", "1", "--threads", "8", "--timeout", "60", "--bind", "0.0.0.0:8100", "nexamart2_academy.wsgi:app"]
+    working_dir: /srv/academy
+    environment:
+      <<: [*tokens, *limits]
+      ACADEMY_SECRET_KEY: ${ACADEMY_SECRET_KEY:-nexamart2-local-academy-secret}
+      VALIDATOR_URL: http://validator:7100
+      NEXAMART2_LABS_DIR: /srv/labs
+      NEXAMART2_DOCS_DIR: /srv/docs
+      NEXAMART2_CODE_DIR: /srv/code
+    networks: [front, core]
+    pids_limit: 64
+    cpus: 0.5
+    mem_limit: 192m
+    memswap_limit: 192m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+    depends_on:
+      validator: { condition: service_healthy }
+
+  # ------------------------------------------------------------------ the single authority on lab state
+  validator:
+    <<: *python
+    command: ["gunicorn", "--workers", "1", "--threads", "16", "--timeout", "120", "--bind", "0.0.0.0:7100", "nexamart2_validator.wsgi:app"]
+    working_dir: /srv/validator
+    environment:
+      <<: [*tokens, *limits]
+      MONGO_URI: mongodb://nm2_provisioner:${MONGO_PROVISIONER_PASSWORD:-nexamart2-local-provisioner}@mongo:27017/admin?authSource=admin
+      MONGO_HOST: mongo:27017
+      REDIS_SEARCH_URL: redis://validator:${REDIS_ADMIN_PASSWORD:-nexamart2-local-redis-admin}@redis-search:6379/0
+      REDIS_DROPS_URL: redis://validator:${REDIS_ADMIN_PASSWORD:-nexamart2-local-redis-admin}@redis-drops:6379/0
+      REDIS_SHOP_PASSWORD: ${REDIS_SHOP_PASSWORD:-nexamart2-local-redis-shop}
+      COUCHDB_URL: http://docstore:5984
+      COUCHDB_ADMIN_USER: nm2_admin
+      COUCHDB_ADMIN_PASSWORD: ${COUCHDB_ADMIN_PASSWORD:-nexamart2-local-couch-admin}
+      SHOP_CONTROL_URLS: http://shop:3100,http://shop-secure:3100
+      NEXAMART2_LABS_DIR: /srv/labs
+    networks: [core, data]
+    pids_limit: 64
+    cpus: 0.5
+    mem_limit: 256m
+    memswap_limit: 256m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7100/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 60
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis-search: { condition: service_healthy }
+      redis-drops: { condition: service_healthy }
+      docstore: { condition: service_healthy }
+
+  # ------------------------------------------------------------------ databases (data network only)
+  mongo:
+    <<: *hardening
+    build: { context: ., dockerfile: services/mongo/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    image: nexamart2-nosqli-range/mongo:8.0
+    user: "999:999"
+    command: ["mongod", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25", "--setParameter", "disableJavaScriptJIT=true",
+              "--wiredTigerEngineConfigString", "file_manager=(close_idle_time=30,close_scan_interval=10,close_handle_minimum=200)", "--quiet"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: nm2_root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-nexamart2-local-mongo-root}
+      MONGO_PROVISIONER_PASSWORD: ${MONGO_PROVISIONER_PASSWORD:-nexamart2-local-provisioner}
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+    tmpfs:
+      - /tmp:size=64m,uid=999,gid=999,mode=1777
+    networks: [data]
+    pids_limit: 512
+    cpus: 1.0
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    # 23 databases x ~26 collections and their indexes are several thousand WiredTiger files.
+    ulimits:
+      nofile: { soft: 64000, hard: 64000 }
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 10s
+
+  redis-search:
+    <<: *hardening
+    build: { context: ., dockerfile: services/redis/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    image: nexamart2-nosqli-range/redis:8.2
+    user: "999:1000"
+    read_only: true
+    environment:
+      REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD:-nexamart2-local-redis-admin}
+    tmpfs:
+      - /tmp:size=8m,uid=999,gid=1000,mode=0700
+      - /data:size=8m,uid=999,gid=1000,mode=0700
+    networks: [data]
+    pids_limit: 32
+    cpus: 0.25
+    mem_limit: 64m
+    memswap_limit: 64m
+    healthcheck:
+      test: ["CMD", "sh", "-c", "redis-cli --user validator --pass \"$$REDIS_ADMIN_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  redis-drops:
+    <<: *hardening
+    image: nexamart2-nosqli-range/redis:8.2
+    pull_policy: never
+    user: "999:1000"
+    read_only: true
+    environment:
+      REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD:-nexamart2-local-redis-admin}
+    tmpfs:
+      - /tmp:size=8m,uid=999,gid=1000,mode=0700
+      - /data:size=8m,uid=999,gid=1000,mode=0700
+    networks: [data]
+    pids_limit: 32
+    cpus: 0.25
+    mem_limit: 64m
+    memswap_limit: 64m
+    healthcheck:
+      test: ["CMD", "sh", "-c", "redis-cli --user validator --pass \"$$REDIS_ADMIN_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+    depends_on:
+      redis-search: { condition: service_started }
+
+  docstore:
+    <<: *hardening
+    build: { context: ., dockerfile: services/couchdb/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    image: nexamart2-nosqli-range/couchdb:3.5
+    user: "5984:5984"
+    environment:
+      COUCHDB_USER: nm2_admin
+      COUCHDB_PASSWORD: ${COUCHDB_ADMIN_PASSWORD:-nexamart2-local-couch-admin}
+      NODENAME: docstore.nexamart2.internal
+    volumes:
+      - couch-data:/opt/couchdb/data
+    tmpfs:
+      - /tmp:size=16m,uid=5984,gid=5984,mode=1777
+    networks: [data]
+    pids_limit: 256
+    cpus: 0.5
+    mem_limit: 384m
+    memswap_limit: 384m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5984/_up"]
+      interval: 5s
+      timeout: 4s
+      retries: 60
+
+  # ------------------------------------------------------------------ test runner (./nexamart2 test only)
+  tests:
+    <<: *python
+    profiles: [test]
+    restart: "no"
+    working_dir: /srv/tests
+    command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "/srv/tests/e2e"]
+    environment:
+      <<: [*tokens, *limits]
+      GATEWAY_SHOP: http://gateway:8080
+      GATEWAY_ACADEMY: http://gateway:8090
+      VALIDATOR_URL: http://validator:7100
+      SHOP_CONTROL_URLS: http://shop:3100,http://shop-secure:3100
+      NEXAMART2_LABS_DIR: /srv/labs
+    networks: [front, core]
+    pids_limit: 128
+    cpus: 1.0
+    mem_limit: 512m
+    memswap_limit: 512m
+    depends_on:
+      gateway: { condition: service_started }
+
+networks:
+  # Publishing network: only the gateway is attached. No IP masquerading, so it cannot reach out either.
+  edge:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:-172.30.60.0/24}
+  # Gateway <-> the two shop builds and the academy.
+  front:
+    internal: true
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: ${FRONT_SUBNET:-172.30.61.0/24}
+  # Shops, academy and validator (internal APIs).
+  core:
+    internal: true
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: ${CORE_SUBNET:-172.30.62.0/24}
+  # Shops, validator and the database engines.
+  data:
+    internal: true
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: ${DATA_SUBNET:-172.30.63.0/24}
+
+volumes:
+  mongo-data:
+  mongo-config:
+  couch-data:

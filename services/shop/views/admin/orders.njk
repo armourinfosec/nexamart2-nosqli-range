@@ -1,0 +1,7 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Orders</h1>
+<table class="tbl"><thead><tr><th>Order</th><th>Placed</th><th>Customer</th><th>Channel</th><th>Store</th><th>Status</th><th>Total</th></tr></thead><tbody>
+{% for o in orders %}<tr><td>{{ o.orderNumber }}</td><td>{{ o.placedAt | date }}</td><td>{{ o.billing.name }}</td><td>{{ o.channel }}</td><td>{{ o.storeId }}</td><td>{{ o.status }}</td><td>{{ o.totals.totalCents | money }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

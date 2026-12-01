@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Progress{% endblock %}
+{% block content %}
+<div class="row between page-head">
+  <h1>Progress</h1>
+  <form method="post" action="{{ url_for('academy.progress_reset') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-danger" type="submit" data-confirm="Clear all progress? Revealed hints, viewed solutions and solved labs are forgotten. The labs themselves are not reset.">Reset all progress</button>
+  </form>
+</div>
+{% if error %}<div class="result err page-block" role="status">Progress unavailable: {{ error }}.</div>{% endif %}
+{% if reset_all.running %}
+  <div class="result info page-block" role="status">Resetting every lab and the live store… Reload this page to follow it.</div>
+{% elif reset_all.finished_at %}
+  <div class="result {{ 'err' if reset_all.error else 'ok' }} page-block" role="status">
+    {% if reset_all.error %}Resetting all labs failed: {{ reset_all.error }}.{% else %}All labs were reset ({{ reset_all.finished_at | when }}).{% endif %}
+  </div>
+{% endif %}
+
+<section class="card card-pad">
+  <p class="muted small">{{ solved }} of {{ total }} labs solved.</p>
+  <div class="tbl-wrap">
+  <table class="tbl">
+    <thead><tr><th>#</th><th>Lab</th><th class="hide-sm">Category</th><th class="hide-sm">Difficulty</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="num">{{ row.lab.id }}</td>
+        <td><a href="{{ url_for('academy.lab_detail', lab_id=row.lab.id) }}">{{ row.lab.title }}</a>
+          <span class="badge b-{{ row.lab.difficulty | lower }} show-sm">{{ row.lab.difficulty }}</span>
+          {% if row.hints or row.p.solutionViewed %}<span class="small muted">{% if row.hints %}{{ row.hints }} of {{ row.lab.hints | length }} hints revealed{% endif %}{% if row.hints and row.p.solutionViewed %} · {% endif %}{% if row.p.solutionViewed %}solution viewed{% endif %}</span>{% endif %}</td>
+        <td class="hide-sm">{{ row.lab.category_label }}</td>
+        <td class="hide-sm"><span class="badge b-{{ row.lab.difficulty | lower }}">{{ row.lab.difficulty }}</span></td>
+        <td><span class="badge b-{{ row.status }}">{{ status_labels[row.status] }}</span>
+          {% if row.p.firstSolvedAt %}<span class="small muted">{{ row.p.firstSolvedAt | when }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<div class="row actions-row">
+  <form method="post" action="{{ url_for('academy.reset_all') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-secondary" type="submit" data-confirm="Reset every lab and the live store? All lab data is re-seeded with new secrets and open lab sessions end. Progress is kept.">Reset all labs</button>
+  </form>
+  <form method="post" action="{{ url_for('academy.stop_lab') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-secondary" type="submit">Return NexaMart2 to the live store</button>
+  </form>
+  <span class="small muted">Leaving a lab ends its session at <a href="{{ settings.shop_public_url }}/session/end">{{ settings.shop_public_url }}/session/end</a>.</span>
+</div>
+
+<section class="card card-pad">
+  <h2>Recent activity</h2>
+  {% if activity %}
+  <div class="tbl-wrap">
+  <table class="tbl">
+    <thead><tr><th>When</th><th>Lab</th><th>Event</th><th class="hide-sm">Detail</th></tr></thead>
+    <tbody>
+      {% for a in activity %}
+        <tr>
+          <td class="num">{{ a.at | when }}</td>
+          <td>{% if a.lab and a.lab != 'LIVE' %}<a href="{{ url_for('academy.lab_detail', lab_id=a.lab) }}">{{ a.lab }}</a>{% elif a.lab %}Live store{% else %}—{% endif %}</td>
+          <td>{{ a.kind }}</td>
+          <td class="hide-sm">{{ a.message }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="muted">No activity yet. Open a lab from the catalogue to get started.</p>
+  {% endif %}
+</section>
+{% endblock %}

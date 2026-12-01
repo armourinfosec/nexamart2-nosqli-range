@@ -1,0 +1,30 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField %}
+{% block content %}
+<h1>Your cart</h1>
+{% if message %}<div class="note" role="status">{{ message }}</div>{% endif %}
+{% if cart.items.length %}
+<div class="cartgrid">
+  <table class="tbl"><thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Total</th></tr></thead><tbody>
+  {% for i in cart.items %}<tr><td><a href="/products/{{ i.slug }}">{{ i.name }}</a></td><td>{{ i.priceCents | money }}</td>
+    <td><form method="post" action="/cart/update" class="inline">{{ csrfField(csrf) }}<input type="hidden" name="sku" value="{{ i.sku }}"><input type="number" name="qty" value="{{ i.qty }}" min="0" max="10"><button class="linkish">Update</button></form></td>
+    <td>{{ (i.priceCents * i.qty) | money }}</td></tr>{% endfor %}
+  </tbody></table>
+  <aside class="panel">
+    <h3>Order summary</h3>
+    <dl class="sum"><dt>Subtotal</dt><dd>{{ t.subtotalCents | money }}</dd>
+      {% if coupon %}<dt>Discount ({{ coupon.code }})</dt><dd>−{{ t.discountCents | money }}</dd>{% endif %}
+      <dt>Shipping</dt><dd>{% if t.shippingCents %}{{ t.shippingCents | money }}{% else %}Free{% endif %}</dd>
+      <dt>Tax</dt><dd>{{ t.taxCents | money }}</dd><dt class="tot">Total</dt><dd class="tot">{{ t.totalCents | money }}</dd></dl>
+    {% if coupon %}
+      <form method="post" action="/cart/coupon/remove">{{ csrfField(csrf) }}<p>{{ coupon.code }}: {{ coupon.description }} <button class="linkish">Remove</button></p></form>
+    {% else %}
+      <form method="post" action="/cart/coupon" class="row">{{ csrfField(csrf) }}<input name="code" placeholder="Discount code" aria-label="Discount code"><button class="btn small ghost">Apply</button></form>
+    {% endif %}
+    <a class="btn block" href="/checkout">Checkout</a>
+  </aside>
+</div>
+{% else %}
+<p>Your cart is empty. <a href="/products">Start shopping</a>.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Products</h1>
+<table class="tbl"><thead><tr><th>SKU</th><th>Name</th><th>Brand</th><th>Department</th><th>Price</th><th>Status</th><th>Audience</th></tr></thead><tbody>
+{% for p in products %}<tr><td>{{ p.sku }}</td><td>{{ p.name }}</td><td>{{ p.brand }}</td><td>{{ p.categoryId }}</td><td>{{ p.priceCents | money }}</td><td>{{ p.status }}</td><td>{{ p.audience }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

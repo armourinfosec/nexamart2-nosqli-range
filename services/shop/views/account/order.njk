@@ -1,0 +1,20 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import accountNav %}
+{% block content %}
+<div class="acct">
+  {{ accountNav(path) }}
+  <section>
+    <p class="crumbs"><a href="/account/orders">Orders</a> / {{ order.orderNumber }}</p>
+    <h1>Order {{ order.orderNumber }}</h1>
+    <p class="status s-{{ order.status }}">{{ order.status | capitalize }} · placed {{ order.placedAt | date(true) }}</p>
+    <table class="tbl"><thead><tr><th>Item</th><th>Qty</th><th>Price</th></tr></thead><tbody>
+    {% for i in items %}<tr><td>{{ i.name }}</td><td>{{ i.qty }}</td><td>{{ i.lineTotalCents | money }}</td></tr>{% endfor %}</tbody></table>
+    <dl class="sum narrow"><dt>Subtotal</dt><dd>{{ order.totals.subtotalCents | money }}</dd><dt>Discount</dt><dd>{{ order.totals.discountCents | money }}</dd>
+      <dt>Shipping</dt><dd>{{ order.totals.shippingCents | money }}</dd><dt>Tax</dt><dd>{{ order.totals.taxCents | money }}</dd><dt class="tot">Total</dt><dd class="tot">{{ order.totals.totalCents | money }}</dd></dl>
+    {% if order.fulfilment and order.fulfilment.licenseKeys and order.fulfilment.licenseKeys.length %}
+      <div class="panel"><h3>Licence keys</h3>{% for k in order.fulfilment.licenseKeys %}<p><code>{{ k }}</code></p>{% endfor %}<p class="small"><a href="/account/licenses">Manage licences</a></p></div>
+    {% endif %}
+    <p><a href="/support/tickets/new">Need help with this order?</a></p>
+  </section>
+</div>
+{% endblock %}

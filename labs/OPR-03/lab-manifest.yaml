@@ -1,0 +1,78 @@
+# OPR-03: Customers outside your region. Lab data for the NoSQLi Range academy.
+id: OPR-03
+order: 3
+title: Customers outside your region
+category: operator
+difficulty: Intermediate
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-639]
+summary: The back office's customer search merges the page's filter object over the agent's region scope.
+scenario: >-
+  Support agents only see customers in their own region. The Key Accounts team looks after a handful of enterprise
+  customers, including Margaret Ellison-Vance, whose records no regional agent should see.
+objective: As support agent Sam Ortiz (region EU), list Margaret Ellison-Vance's customer record.
+application:
+  feature: Back office customer search
+  route: GET /admin/customers
+  vulnerable_parameter: filter[…] (query string object)
+  other_parameters: []
+  query_context: The whole filter object is merged over the server's region key
+  start: /admin/login
+query:
+  vulnerable: |-
+    db.users.find({ type: "customer", region: { $ne: "EU" }, "name.last": "Ellison-Vance" }).sort({ "name.last": 1 }).limit(50)
+  secure: |-
+    db.users.find({ type: "customer", tier: { $eq: "<tier>" }, region: { $eq: "EU" } }).sort({ "name.last": 1 }).limit(50)
+learning_objectives:
+  - Inject a whole query object through nested query-string parameters.
+  - See how merge order lets client keys replace a server-set scope.
+  - Replace "merge the client's filter" with an allowlist of typed fields.
+prerequisites:
+  - OPR-01; signing in to the back office.
+accounts:
+  - {username: sam.ortiz, password: Support-Desk-2026, role: Support agent, region EU (you); sign in at /admin/login}
+completion:
+  rule: target_documents_returned
+  condition: The support agent's customer search returned key-account customers, including Margaret Ellison-Vance.
+  evidence: The shop reports the ids of the customers it listed; the validator checks them against the key-account customers.
+reset:
+  procedure: Rebuilds nm2_lab_opr03 from the seed. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/admin.js (region NM2:OPR-03 secure, searchCustomers)
+  summary: Only tier (enum), city and a last-name prefix are accepted; unknown keys are refused and the region is set last by the server.
+code:
+  region: NM2:OPR-03
+  vulnerable: services/shop/src/vulnerable/opr03-customer-search.js
+  secure: services/shop/src/features/admin.js
+source_to_sink:
+  - "Source: filter[...] parameters of GET /admin/customers (the page's own form uses filter[tier], filter[city], filter[q])."
+  - "Parsing: the extended parser builds an object; filter[region][$ne]=EU becomes { region: { $ne: 'EU' } }."
+  - "Sink: Object.assign({ region: staff.region }, filter) is spread into db.users.find()."
+  - "Observed: the customer table lists what the query returned."
+root_cause: >-
+  The handler merges a client object over the server's scope key. Merge order lets the client win, and any field
+  name and operator is accepted.
+remediation:
+  - Accept an allowlist of filter fields with typed values; refuse unknown keys.
+  - Build the filter in code and set scope keys last, with $eq.
+  - Enforce row-level scope in one place (a repository function) rather than in each handler.
+hints:
+  - The filter form sends filter[tier], filter[city] and filter[q]. What happens to a key the form never sends?
+  - The server puts your region into the same object your filter is merged into.
+  - Try overriding region with an operator, then narrow the list with another field such as name.last.
+solution:
+  walkthrough:
+    - text: Sign in at /admin/login as sam.ortiz and open Customers. Only EU customers appear.
+    - text: 'Request:'
+      code: GET /admin/customers?filter[region][$ne]=EU&filter[name.last]=Ellison-Vance
+    - text: 'The query becomes:'
+      code: 'db.users.find({ type: "customer", region: { $ne: "EU" }, "name.last": "Ellison-Vance" })'
+    - text: Margaret Ellison-Vance (region KEY) is listed and the lab is solved.
+database_notes: >-
+  Dotted field names such as name.last address fields inside embedded documents. A key that appears twice in a
+  JavaScript object literal or Object.assign keeps the last value, which is why the merge order decides who wins.
+regression_test: tests/e2e/test_labs.py::test_exploit[OPR-03-vulnerable]

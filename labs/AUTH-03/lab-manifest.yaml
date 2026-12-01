@@ -1,0 +1,76 @@
+# AUTH-03: Reset without the link. Lab data for the NoSQLi Range academy.
+id: AUTH-03
+order: 6
+title: Reset without the link
+category: auth
+difficulty: Beginner
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-640]
+summary: The password-reset API changes the password of whichever account matches a token you can replace with an operator.
+scenario: >-
+  Forgotten passwords are reset with a link sent by email. The reset page posts the email address, the token from the
+  link and the new password as JSON.
+objective: Set a new password for the administrator ({admin_email}) and sign in with it.
+application:
+  feature: Account recovery
+  route: POST /api/account/recovery/complete
+  vulnerable_parameter: token (JSON)
+  other_parameters: [email, newPassword]
+  query_context: Equality value in findOneAndUpdate() on users
+  start: /account/recover
+query:
+  vulnerable: |-
+    db.users.findOneAndUpdate({ email: "{admin_email}", "recovery.token": { $ne: null }, "recovery.expiresAt": { $gt: ISODate("…") } },
+                              { $set: { passwordHash: "scrypt$…" }, $unset: { recovery: "" } })
+  secure: |-
+    db.users.findOne({ emailLower: { $eq: "{admin_email}" }, "recovery.expiresAt": { $gt: ISODate("…") } })
+    // then sha256(token) is compared with recovery.tokenHash in constant time
+learning_objectives:
+  - 'Use {"$ne": null} in JSON.'
+  - Learn how $ne null treats missing fields, compared with $ne "".
+prerequisites:
+  - AUTH-01.
+accounts:
+  - {username: (none), password: (none), role: Guest visitor}
+  - {username: administrator, password: random per reset, role: Target account}
+completion:
+  rule: session_created
+  condition: The administrator's password was changed through the recovery API, followed by an administrator session.
+  evidence: The validator checks the administrator's password hash changed, a password.recovered audit entry exists in this instance, and an administrator session was created by password sign-in.
+reset:
+  procedure: Rebuilds nm2_lab_auth03 with a new administrator password; sessions end. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/account.js (region NM2:AUTH-03 secure, completeRecovery)
+  summary: A JSON schema requires strings (token 20–43 URL-safe characters); the patched build stores only a SHA-256 of a 32-byte token and compares it in constant time; every session of the account ends.
+code:
+  region: NM2:AUTH-03
+  vulnerable: services/shop/src/vulnerable/auth03-recovery-complete.js
+  secure: services/shop/src/features/account.js
+source_to_sink:
+  - "Source: the JSON body of POST /api/account/recovery/complete."
+  - "Sink: db.users.findOneAndUpdate({ email, 'recovery.token': <token>, 'recovery.expiresAt': { $gt: now } }, { $set: { passwordHash } })."
+  - "Observed: the password changes; you can then sign in."
+root_cause: The token, the only proof of owning the mailbox, is compared by the database with a value the client can make an operator.
+remediation:
+  - Validate types with a schema; tokens are long random strings, stored hashed, single use.
+  - Fetch by email, compare the hash in code with a constant-time comparison.
+  - End every session after a reset and notify the account owner.
+hints:
+  - Start a reset for the administrator; a token now exists, you just can't read it.
+  - The reset page sends JSON. What else can JSON carry?
+  - Which operator matches any existing token? What about accounts without one?
+solution:
+  walkthrough:
+    - text: Request a reset link for {admin_email} on the "Forgot your password?" page.
+    - text: 'Send to /api/account/recovery/complete:'
+      code: '{"email": "{admin_email}", "token": {"$ne": null}, "newPassword": "Takeover-Pass-2026!"}'
+    - text: '{"$ne": null} also excludes documents where recovery.token is missing, so only an account with a pending reset matches, which is why the first step matters. The response is {"ok": true}.'
+    - text: Sign in as {admin_email} with the new password. The lab is solved.
+database_notes: >-
+  In MongoDB a missing field compares equal to null, so { field: { $ne: null } } means "the field exists and is not
+  null", while { field: { $ne: "" } } also matches documents without the field.
+regression_test: tests/e2e/test_labs.py::test_exploit[AUTH-03-vulnerable]

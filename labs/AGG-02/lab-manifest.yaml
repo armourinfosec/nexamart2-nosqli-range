@@ -1,0 +1,73 @@
+# AGG-02: Group by anything. Lab data for the NoSQLi Range academy.
+id: AGG-02
+order: 14
+title: Group by anything
+category: aggregation
+difficulty: Intermediate
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-200]
+summary: The sales report builds its $group key by putting "$" in front of the Group by value.
+scenario: >-
+  Store managers see units and revenue for their own store, grouped by category, brand, channel or day. Supplier
+  cost prices are confidential and only Merchandising may see them.
+objective: As store manager Lee Nakamura, see the unit cost of Aurora X2 Espresso Machine sales.
+application:
+  feature: Back office sales report
+  route: GET /admin/reports/sales
+  vulnerable_parameter: groupBy (query string)
+  other_parameters: [from, to, format]
+  query_context: Field path in $group._id built as "$" + input
+  start: /admin/login
+query:
+  vulnerable: |-
+    db.order_items.aggregate([
+      { $match: { storeId: "S-01", placedAt: { $gte: ISODate("2026-06-01"), $lt: ISODate("2026-12-01") } } },
+      { $group: { _id: "$$ROOT", units: { $sum: "$qty" }, revenueCents: { $sum: "$lineTotalCents" } } },
+      { $sort: { revenueCents: -1 } }, { $limit: 200 } ])
+  secure: |-
+    db.order_items.aggregate([ { $match: … }, { $group: { _id: "$brand", … } }, { $project: { _id: 1, units: 1, revenueCents: 1 } }, … ])
+learning_objectives:
+  - Exploit field-path concatenation in an aggregation stage.
+  - Learn that a $$-prefixed path is a system variable ($$ROOT is the whole document).
+prerequisites:
+  - AGG-01.
+accounts:
+  - {username: lee.nakamura, password: Flagship-Store-2026, role: Store manager, S-01 Downtown Flagship (you); sign in at /admin/login}
+completion:
+  rule: hidden_fields_exposed
+  condition: The sales report exposed unitCostCents for sales lines of the Aurora X2 Espresso Machine.
+  evidence: The shop reports which fields and which sales lines appeared inside the report's group keys; the validator checks for unitCostCents on the target product's lines.
+reset:
+  procedure: Rebuilds nm2_lab_agg02. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/admin.js (region NM2:AGG-02 secure, salesReport)
+  summary: Group by is looked up in a Map of server-defined expressions (category, brand, channel, day); anything else is refused; a $project keeps only reported fields.
+code:
+  region: NM2:AGG-02
+  vulnerable: services/shop/src/vulnerable/agg02-sales-groupby.js
+  secure: services/shop/src/features/admin.js
+source_to_sink:
+  - "Source: groupBy in the query string of GET /admin/reports/sales (a select box)."
+  - "Sink: { $group: { _id: '$' + groupBy, … } } in db.order_items.aggregate()."
+  - "Observed: group keys that are not plain values are shown as JSON in the table and the CSV export."
+root_cause: A field path is built by concatenation, and MongoDB resolves "$$ROOT" as the whole input document.
+remediation:
+  - Map allowed choices to server-defined expressions with a Map (not obj[input], which resolves __proto__ and constructor).
+  - Project only the fields a report may show.
+hints:
+  - The select box sends a field name. What does the server put in front of it?
+  - Field paths start with $. What starts with $$?
+  - unitCostCents alone shows costs, but not which product they belong to.
+solution:
+  walkthrough:
+    - text: 'Sign in at /admin/login as lee.nakamura, open Reports, Sales report, and request:'
+      code: GET /admin/reports/sales?groupBy=$ROOT&from=2026-06-01&to=2026-12-01
+    - text: '"$" + "$ROOT" is "$$ROOT", so each group key is a whole sales line, including name and unitCostCents. The Aurora X2 Espresso Machine lines show its cost and the lab is solved.'
+database_notes: >-
+  In aggregation expressions "$field" reads a field and "$$VAR" reads a variable: $$ROOT (the document being
+  processed), $$CURRENT, $$NOW. Grouping by $$ROOT makes every distinct document its own group.
+regression_test: tests/e2e/test_labs.py::test_exploit[AGG-02-vulnerable]

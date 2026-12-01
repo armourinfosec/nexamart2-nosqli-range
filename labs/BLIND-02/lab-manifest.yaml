@@ -1,0 +1,76 @@
+# BLIND-02: Slow order search (time-based). Lab data for the NoSQLi Range academy.
+id: BLIND-02
+order: 10
+title: Slow order search
+category: blind
+difficulty: Advanced
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-95]
+summary: The order-history search builds $where JavaScript; a post-filter hides other customers' orders but not how long the query takes.
+scenario: >-
+  Kestrel Analytics bought a NexaStudio Pro licence in order {licence_order}; the key is stored with the order.
+  "Search your orders" once leaked other customers' orders, and someone added a filter in code instead of fixing the
+  query, so the page only ever lists your own orders.
+objective: Activate Kestrel Analytics' NexaStudio Pro licence key on your account.
+application:
+  feature: Order history search
+  route: GET /account/orders
+  vulnerable_parameter: q (query string)
+  other_parameters: []
+  query_context: JavaScript string literal inside $where; results post-filtered in code
+  start: /account/orders
+query:
+  vulnerable: |-
+    db.orders.find({ $where: "this.customerRef == '{learner_ref}' && this.searchText.indexOf('x') >= 0 || (this.orderNumber == '{licence_order}' && 'ABCDEFGHJKLMNPQR'.indexOf(this.fulfilment.licenseKeys[0].charAt(4)) >= 0 && sleep(700)) || ('a'.toLowerCase()) >= 0" }).maxTimeMS(4000)
+  secure: |-
+    db.orders.find({ customerId: { $eq: ObjectId("…") }, searchText: { $regex: "<escaped term>" } }).maxTimeMS(4000)
+learning_objectives:
+  - Use sleep() inside $where as a timing oracle when results are hidden.
+  - Know the bounds (maxTimeMS cuts a sleep short) and the alternative error-based channel.
+prerequisites:
+  - BOOL-02, BLIND-01.
+accounts:
+  - {username: jordan.blake@example.net, password: Jordan-Shops-2026, role: 'Customer (you), customer number {learner_ref}'}
+completion:
+  rule: license_activated
+  condition: Kestrel Analytics' NexaStudio Pro licence key was activated on your account.
+  evidence: The shop reports the licence it moved; the validator checks the licence now belongs to an account other than Kestrel Analytics.
+reset:
+  procedure: Rebuilds nm2_lab_blind02 with a new licence key. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/account.js (region NM2:BLIND-02 secure, searchOrders)
+  summary: The term is a string of at most 80 characters, escaped for a regular expression; the query is scoped by an indexed customerId with $eq; no JavaScript.
+code:
+  region: NM2:BLIND-02
+  vulnerable: services/shop/src/vulnerable/blind02-order-search.js
+  secure: services/shop/src/features/account.js
+source_to_sink:
+  - "Source: q in the query string of GET /account/orders."
+  - "Sink: the value is pasted into $where JavaScript evaluated against every order."
+  - "Filter: the page keeps only your own orders, so nothing leaks visibly."
+  - "Observed: how long the response takes (sleep() runs only when your condition is true)."
+root_cause: JavaScript built from input; output filtering used as the fix for a query that reads every customer's orders.
+remediation:
+  - Scope the query in the database with an indexed field and $eq; never build $where from input.
+  - Escape user text for the regular-expression context it lands in.
+  - Turn off server-side JavaScript in production; bound every query with maxTimeMS.
+hints:
+  - The search runs JavaScript. The page cannot show other customers' orders, but the server can still read them.
+  - MongoDB's server-side JavaScript has a sleep(ms) function. Keep sleeps around 1–1.5 s; queries are capped at 4 s.
+  - The key has the form NXS-XXXX-XXXX-XXXX. Test half of the alphabet per request with indexOf.
+solution:
+  walkthrough:
+    - text: Sign in as Jordan Blake and open Your orders. Search for "lamp" and note how fast the page answers.
+    - text: 'Search for this. If the response takes about 0.7 s longer, the fifth character of the key is in the set you sent:'
+      code: x') >= 0 || (this.orderNumber == '{licence_order}' && 'ABCDEFGHJKLMNPQR'.indexOf(this.fulfilment.licenseKeys[0].charAt(4)) >= 0 && sleep(700)) || ('a
+    - text: 'Bisect the alphabet ABCDEFGHJKLMNPQRSTUVWXYZ23456789 for positions 4–7, 9–12 and 14–17 (about 60 timed requests). Alternative: make the true branch throw (… && null.x); the query fails and your own orders disappear from the list.'
+    - text: Activate NXS-…-…-… under Licences. The lab is solved.
+database_notes: >-
+  On MongoDB 8.0.38 sleep() inside $where is interrupted by maxTimeMS (a 10 s sleep with maxTimeMS 2000 ended at
+  2002 ms in the probe). NexaMart2 allows two JavaScript queries per session at a time and a watchdog kills lab
+  queries that run longer than 10 s.
+regression_test: tests/e2e/test_labs.py::test_exploit[BLIND-02-vulnerable]

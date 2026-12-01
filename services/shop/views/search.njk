@@ -1,0 +1,15 @@
+{% extends "layout.njk" %}
+{% block content %}
+<h1>Search</h1>
+<form class="searchpage" id="search-form" data-q="{{ q }}" data-style="{{ queryStyle }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="What are you looking for?" aria-label="Search text">
+  <select name="category"><option value="">All departments</option>{% for c in categories %}<option value="{{ c[0] }}">{{ c[1] }}</option>{% endfor %}</select>
+  <input type="text" name="brand" placeholder="Brand">
+  <input type="number" name="priceMax" min="0" placeholder="Max price $">
+  <select name="sort"><option value="relevance">Most popular</option><option value="rating">Best rated</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option></select>
+  <button class="btn">Search</button>
+</form>
+<p class="muted" id="search-count"></p>
+<div class="grid" id="search-results"></div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/search.js"></script>{% endblock %}

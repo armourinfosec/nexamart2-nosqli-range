@@ -1,0 +1,68 @@
+# API-02: Your orders, and everyone else's. Lab data for the NoSQLi Range academy.
+id: API-02
+order: 12
+title: Your orders, and everyone else's
+category: json-api
+difficulty: Intermediate
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-639]
+summary: The "My orders" widget builds a MongoDB filter in the browser and the API accepts it as is.
+scenario: >-
+  On Your orders, the status checkboxes post a MongoDB-style filter such as {"status": {"$in": ["shipped"]}} to an
+  API. Dalia Ferreira is another NexaMart2 customer.
+objective: Make the orders API return Dalia Ferreira's orders.
+application:
+  feature: My orders API
+  route: POST /api/orders
+  vulnerable_parameter: filter (JSON object, built by the browser)
+  other_parameters: [page]
+  query_context: Client-built filter spread after the scope key (customerId)
+  start: /account/orders
+query:
+  vulnerable: |-
+    db.orders.find({ customerId: { $ne: null }, "billing.name": "Dalia Ferreira" }).sort({ placedAt: -1 }).limit(20)
+  secure: |-
+    db.orders.find({ customerId: { $eq: ObjectId("<you>") }, status: { $in: ["shipped"] } }).sort({ placedAt: -1 }).limit(20)
+learning_objectives:
+  - Exploit an API that accepts client-built MongoDB filters by design.
+  - Replace client-built queries with typed fields the server turns into a query.
+prerequisites:
+  - API-01.
+accounts:
+  - {username: jordan.blake@example.net, password: Jordan-Shops-2026, role: Customer (you)}
+completion:
+  rule: target_documents_returned
+  condition: The orders API returned orders belonging to Dalia Ferreira.
+  evidence: The shop reports the ids of the orders it returned; the validator compares them with Dalia Ferreira's orders.
+reset:
+  procedure: Rebuilds nm2_lab_api02. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/account.js (region NM2:API-02 secure, listOrders)
+  summary: 'The patched page sends {"status": ["shipped"]}; a schema allows a list of known statuses and ISO dates; the server builds the filter with your customerId.'
+code:
+  region: NM2:API-02
+  vulnerable: services/shop/src/vulnerable/api02-orders-api.js
+  secure: services/shop/src/features/account.js
+source_to_sink:
+  - "Source: filter in the JSON body of POST /api/orders."
+  - "Sink: db.orders.find({ customerId: <you>, ...filter })."
+  - "Observed: the orders listed in the JSON response."
+root_cause: The API takes arbitrary query objects from the client, and the scope key can be overwritten by a later key.
+remediation:
+  - Accept typed fields (status list, date range) and build the query on the server.
+  - Put scope keys last and compare them with $eq; better, enforce scope in one repository function.
+hints:
+  - Tick a status box on Your orders and look at the request.
+  - The filter you send is merged into the query that holds your customer id.
+  - Names are stored in billing.name.
+solution:
+  walkthrough:
+    - text: 'Send to /api/orders:'
+      code: '{"filter": {"customerId": {"$ne": null}, "billing.name": "Dalia Ferreira"}}'
+    - text: Dalia Ferreira's orders come back and the lab is solved.
+database_notes: '{ customerId: { $ne: null } } matches every order that has a customer id, i.e. all of them.'
+regression_test: tests/e2e/test_labs.py::test_exploit[API-02-vulnerable]

@@ -1,0 +1,11 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Dashboard</h1>
+<div class="kpis">
+  <div class="kpi"><span>Orders, last 30 days</span><b>{{ kpi.orders }}</b></div>
+  <div class="kpi"><span>Revenue, last 30 days</span><b>{{ kpi.revenue | money }}</b></div>
+  <div class="kpi"><span>Open tickets</span><b>{{ kpi.openTickets }}</b></div>
+  <div class="kpi"><span>Low-stock lines</span><b>{{ kpi.lowStock }}</b></div>
+</div>
+<p>Signed in as {{ user.name.first }} {{ user.name.last }} ({{ user.roles | join(', ') }}){% if user.region %} · region {{ user.region }}{% endif %}{% if user.storeId %} · store {{ user.storeId }}{% endif %}.</p>
+{% endblock %}

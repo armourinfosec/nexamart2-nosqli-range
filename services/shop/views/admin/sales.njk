@@ -1,0 +1,15 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Sales report <small class="muted">store {{ storeId }}</small></h1>
+<form class="filterbar" method="get" action="/admin/reports/sales">
+  <label>Group by <select name="groupBy">{% for g in groups %}<option value="{{ g }}"{% if g == groupBy %} selected{% endif %}>{{ g | capitalize }}</option>{% endfor %}</select></label>
+  <label>From <input type="date" name="from" value="{{ from }}"></label>
+  <label>To <input type="date" name="to" value="{{ to }}"></label>
+  <button class="btn small">Run report</button>
+  <button class="btn small ghost" name="format" value="csv">Export CSV</button>
+</form>
+{% if error %}<div class="note err">{{ error }}</div>{% endif %}
+<table class="tbl"><thead><tr><th>{{ groupBy | capitalize }}</th><th>Units</th><th>Revenue</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="wrapcell">{{ r.label }}</td><td>{{ r.units }}</td><td>{{ r.revenueCents | money }}</td></tr>{% else %}<tr><td colspan="3">No sales in this period.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

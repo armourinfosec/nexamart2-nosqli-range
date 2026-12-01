@@ -1,0 +1,7 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Inventory <small class="muted">store {{ storeId }}</small></h1>
+<table class="tbl"><thead><tr><th>SKU</th><th>Product</th><th>On hand</th><th>Reserved</th><th>Reorder at</th></tr></thead><tbody>
+{% for r in rows %}<tr{% if r.onHand < r.reorderPoint %} class="warn"{% endif %}><td>{{ r.p[0].sku if r.p.length }}</td><td>{{ r.p[0].name if r.p.length }}</td><td>{{ r.onHand }}</td><td>{{ r.reserved }}</td><td>{{ r.reorderPoint }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

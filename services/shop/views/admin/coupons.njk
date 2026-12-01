@@ -1,0 +1,8 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Coupons</h1>
+<table class="tbl"><thead><tr><th>Code</th><th>Description</th><th>Audience</th><th>Active</th><th>Valid until</th><th>Redemptions</th></tr></thead><tbody>
+{% for c in coupons %}<tr><td><code>{{ c.code }}</code></td><td>{{ c.description }}</td><td>{{ c.audience }}</td><td>{{ 'Yes' if c.active else 'No' }}</td><td>{{ c.validUntil | date }}</td><td>{{ c.redemptions }}</td></tr>{% endfor %}
+</tbody></table>
+<p class="muted small">Staff discount codes are managed by People Operations.</p>
+{% endblock %}

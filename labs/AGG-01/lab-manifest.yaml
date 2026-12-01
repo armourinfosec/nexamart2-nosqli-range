@@ -1,0 +1,76 @@
+# AGG-01: Inflated commission statement. Lab data for the NoSQLi Range academy.
+id: AGG-01
+order: 13
+title: Inflated commission statement
+category: aggregation
+difficulty: Intermediate
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-639]
+summary: The affiliate commission report puts the client's filter into a $match stage, and payouts pay what the report says.
+scenario: >-
+  Trailhead Media is a NexaMart2 affiliate. Its commission statement is an aggregation over the commissions
+  collection. "Request payout" pays out the total of the statement shown in your session.
+objective: As Trailhead Media, request a payout larger than the commission you actually earned.
+application:
+  feature: Affiliate commission statement and payouts
+  route: POST /api/partners/commissions/report
+  vulnerable_parameter: filter (JSON object)
+  other_parameters: [groupBy]
+  query_context: Client object inside the $match stage of an aggregation pipeline
+  start: /partners/commissions
+query:
+  vulnerable: |-
+    db.commissions.aggregate([
+      { $match: { affiliateId: { $exists: true }, status: "approved" } },
+      { $group: { _id: "$period", orders: { $sum: 1 }, commissionCents: { $sum: "$amountCents" } } },
+      { $sort: { _id: 1 } } ])
+  secure: |-
+    db.commissions.aggregate([
+      { $match: { status: "approved", period: { $in: ["2026-10"] }, affiliateId: { $eq: ObjectId("<you>") } } },
+      { $group: … }, { $sort: { _id: 1 } } ])   // payout = sum of approved commissions read from the database
+learning_objectives:
+  - Inject into a $match stage of an aggregation pipeline.
+  - See business logic trust a report the client parameterised.
+prerequisites:
+  - API-01.
+accounts:
+  - {username: partners@trailhead-media.example, password: Trailhead-2026, role: Affiliate (you), sign in at /account/login}
+completion:
+  rule: payout_exceeds_earned
+  condition: A payout request exceeds Trailhead Media's approved commission.
+  evidence: The validator recomputes Trailhead Media's approved commission from the database and compares it with the payout the shop stored.
+reset:
+  procedure: Rebuilds nm2_lab_agg01. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/partners.js (region NM2:AGG-01 secure, commissionReport and payoutAmount)
+  summary: Only status (enum) and months (YYYY-MM) are accepted; the $match is built on the server with the affiliate id last; the payout is recomputed from approved commissions.
+code:
+  region: NM2:AGG-01
+  vulnerable: services/shop/src/vulnerable/agg01-commissions.js
+  secure: services/shop/src/features/partners.js
+source_to_sink:
+  - "Source: filter in the JSON body of POST /api/partners/commissions/report."
+  - "Sink: { $match: { affiliateId, ...filter } } as the first stage of db.commissions.aggregate()."
+  - "Then: the statement total is kept in the session; POST /partners/payouts pays it."
+root_cause: A client object inside $match can replace the affiliate scope, and a payout is calculated from that report instead of from the ledger.
+remediation:
+  - Build $match from validated fields; set scope keys last with $eq.
+  - Recompute money amounts from authoritative data at the moment of payment.
+hints:
+  - Look at the JSON the statement page sends when you change the status or months.
+  - The filter lands in the pipeline's first stage, next to your affiliate id.
+  - What does $exists do?
+solution:
+  walkthrough:
+    - text: 'Sign in as Trailhead Media, open Commissions, then send to /api/partners/commissions/report:'
+      code: '{"filter": {"affiliateId": {"$exists": true}, "status": "approved"}, "groupBy": "period"}'
+    - text: The statement now totals every affiliate's approved commission.
+    - text: Click "Request payout". The payout is created for the inflated total and the lab is solved.
+database_notes: >-
+  A $match at the start of a pipeline works like find() and can use indexes. Pipelines run as the database user that
+  sends them, so the scope must be enforced in the pipeline the server builds.
+regression_test: tests/e2e/test_labs.py::test_exploit[AGG-01-vulnerable]

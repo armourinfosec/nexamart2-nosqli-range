@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Mailbox{% endblock %}
+{% block content %}
+<h1>Mailbox</h1>
+<p class="muted">Mail NexaMart2 sent to the addresses you own (your accounts), newest first. Mail to anybody else never
+  shows here.</p>
+
+<form class="row page-block" method="get" action="{{ url_for('academy.mailbox') }}">
+  <label class="small muted" for="mail-lab">Lab instance</label>
+  <select class="input" name="lab" id="mail-lab">
+    <option value="" {{ 'selected' if not requested }}>Running lab (or the live store)</option>
+    <option value="{{ live }}" {{ 'selected' if requested == live }}>Live store</option>
+    {% for lab in labs %}<option value="{{ lab.id }}" {{ 'selected' if requested == lab.id }}>{{ lab.id }} · {{ lab.title }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-secondary" type="submit">Show</button>
+</form>
+
+{% if error %}
+  <div class="result err" role="status">Mailbox unavailable: {{ error }}.</div>
+{% else %}
+  <p class="small muted">Showing {{ 'the live store' if shown == live or not shown else shown }}: {{ messages | length }} message{{ '' if messages | length == 1 else 's' }}.</p>
+  <div class="stack">
+    {% for m in messages %}
+      <article class="card card-pad mail">
+        <div class="row between">
+          <h2>{{ m.subject }}</h2>
+          {% if m.kind %}<span class="badge b-cat">{{ m.kind }}</span>{% endif %}
+        </div>
+        <dl class="facts mail-meta">
+          <dt>To</dt><dd><code>{{ m.to }}</code></dd>
+          <dt>Sent</dt><dd>{{ m.sent }}</dd>
+        </dl>
+        <pre class="mail-body">{{ m.body }}</pre>
+      </article>
+    {% else %}
+      <div class="card empty-state">No mail yet. Password resets, sign-in codes and order confirmations sent to your accounts appear here.</div>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

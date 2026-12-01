@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Environment{% endblock %}
+{% block content %}
+<h1>Environment</h1>
+<p class="muted">The databases behind NexaMart2, as reported by the validator, and the limits and isolation the range
+  runs under.</p>
+{% if error %}<div class="result err page-block" role="status">Environment unavailable: {{ error }}.</div>{% endif %}
+
+<div class="grid kpis page-block">
+  {% for e in engines %}
+    <div class="card card-pad kpi"><span class="dot {{ 'ok' if e.ok else 'bad' }}"></span>
+      <div><strong>{{ e.label }}{% if e.version %} {{ e.version }}{% endif %}</strong>
+        <span class="small muted">{{ 'Healthy' if e.ok else 'Unavailable' ~ (': ' ~ e.error if e.error else '') }}</span>
+        <span class="small muted">{{ e.holds }}</span></div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="grid halves page-block">
+  <section class="card card-pad">
+    <h2>Addresses</h2>
+    <dl class="facts">
+      <dt>NexaMart2</dt><dd><a href="{{ settings.shop_public_url }}/" target="_blank" rel="noopener">127.0.0.1:8680</a></dd>
+      <dt>Academy</dt><dd>127.0.0.1:8690</dd>
+      <dt>Running now</dt><dd>{% if running %}{{ running.lab }} ({{ 'patched' if running.mode == 'secure' else 'vulnerable' }} build){% else %}Live store{% endif %}</dd>
+    </dl>
+    <p class="small muted">Both ports are published on 127.0.0.1 only, by one gateway. Nothing else is reachable from the host.</p>
+  </section>
+  <section class="card card-pad">
+    <h2>Time bounds</h2>
+    <dl class="facts">
+      <dt>Longest query</dt><dd>{{ max_query_ms }} ms <span class="muted">(<code>LAB_MAX_QUERY_MS</code>, sent as <code>maxTimeMS</code> and enforced by the shop)</span></dd>
+      <dt>JavaScript queries</dt><dd>{{ settings.max_js_queries }} at a time per session <span class="muted">(<code>LAB_MAX_JS_QUERIES</code>; extra ones are refused with HTTP 429)</span></dd>
+    </dl>
+    <p class="small muted">A query that runs longer than the limit is stopped and the request fails, so timing
+      techniques work with delays well under it.</p>
+  </section>
+</div>
+
+<div class="grid halves">
+  <section class="card card-pad">
+    <h2>Isolation</h2>
+    <ul class="clean">
+      <li>The shop, the validator and the databases sit on internal Docker networks with no egress: no internet, no host services, no cloud metadata, no outside DNS.</li>
+      <li>No database port is published, and every database requires authentication.</li>
+      <li>CouchDB has no admin UI: Fauxton is not exposed anywhere.</li>
+      <li>Every container runs as a non-root user with all capabilities dropped and <code>no-new-privileges</code>; the application containers also have read-only root filesystems.</li>
+    </ul>
+  </section>
+  <section class="card card-pad">
+    <h2>Server-side JavaScript</h2>
+    <p>MongoDB 8.0 deprecates server-side JavaScript (<code>$where</code>, <code>$function</code>,
+      <code>$accumulator</code>) but still runs it. NexaMart2 keeps it enabled for the labs that need it:
+      {% for item in js_labs %}{% if item.known %}<a href="{{ url_for('academy.lab_detail', lab_id=item.id) }}">{{ item.id }}</a>{% else %}{{ item.id }}{% endif %}{% if loop.revindex == 2 %} and {% elif not loop.last %}, {% endif %}{% endfor %}.</p>
+    <p class="small muted">Real deployments should leave it off (<code>security.javascriptEnabled: false</code>);
+      it is one of the remediations those labs teach.</p>
+  </section>
+</div>
+{% endblock %}

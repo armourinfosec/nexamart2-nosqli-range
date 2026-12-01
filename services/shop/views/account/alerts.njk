@@ -1,0 +1,16 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import accountNav, csrfField %}
+{% block content %}
+<div class="acct">
+  {{ accountNav(path) }}
+  <section>
+    <div class="row between"><h1>Alerts</h1>
+      <form method="post" action="/account/alerts/run">{{ csrfField(csrf) }}<button class="btn small">Check now</button></form></div>
+    {% if ran %}<div class="note ok" role="status">We checked your saved searches for new matches.</div>{% endif %}
+    {% for n in notifications %}
+      <div class="panel"><h3>{{ n.title }}</h3><p class="muted small">{{ n.createdAt | date(true) }}</p>
+        <ul class="plain">{% for i in n.items %}<li>{% if i.status == 'published' %}<a href="/products/{{ i.slug }}">{{ i.name }}</a>{% else %}{{ i.name }} <span class="tag">Coming soon</span>{% endif %} · {{ i.priceCents | money }}</li>{% endfor %}</ul></div>
+    {% else %}<p>No alerts yet. Turn on alerts for a <a href="/account/saved-searches">saved search</a>.</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}

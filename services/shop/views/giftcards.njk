@@ -1,0 +1,25 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField %}
+{% block content %}
+<h1>Gift cards</h1>
+<div class="cartgrid">
+  <section>
+    <p>Digital gift cards are delivered by email and can be spent on anything sold by NexaMart2.</p>
+    <div class="grid three">{% for c in cards %}<article class="card"><img src="/media/products/{{ c.sku }}.svg" alt="" width="200" height="200"><div class="body"><h3>{{ c.name }}</h3>
+      <form method="post" action="/cart/add">{{ csrfField(csrf) }}<input type="hidden" name="sku" value="{{ c.sku }}"><button class="btn small">Add to cart</button></form></div></article>{% endfor %}</div>
+    <p class="muted small">Business customers: corporate gift cards (numbers starting NM2C-) are issued by our corporate sales team.</p>
+  </section>
+  <aside class="panel">
+    <h3>Check a balance</h3>
+    {% if checked %}
+      {% if error %}<div class="note err">{{ error }}</div>
+      {% elif card %}<div class="note ok">This card has a balance of <b>{{ card.balanceCents | money }}</b>{% if card.expiresAt %}, valid until {{ card.expiresAt | date }}{% endif %}.</div>
+      {% else %}<div class="note err">We couldn't find an active card with that number.</div>{% endif %}
+    {% endif %}
+    <form method="post" action="/giftcards/balance">{{ csrfField(csrf) }}
+      <label>Card number <input name="code" placeholder="NM2G-XXXX-XXXX-XXXX" autocomplete="off" required></label>
+      <button class="btn small">Check balance</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+# RED-01: Instant search on Redis. Lab data for the NoSQLi Range academy.
+id: RED-01
+order: 19
+title: Instant search on Redis
+category: engine
+difficulty: Intermediate
+engine: redis
+engine_version: Redis 8.2.11 (Query Engine)
+cwe:
+  primary: CWE-943
+  related: []
+summary: The header's instant search builds a Redis Query Engine query string from the chosen department.
+scenario: >-
+  The search box in the header suggests products as you type. Suggestions come from a Redis search index that holds
+  published and unreleased products; the query only asks for published ones.
+objective: Make instant search suggest unreleased (upcoming) products.
+application:
+  feature: Instant search suggestions (Redis Query Engine)
+  route: GET /search/suggest
+  vulnerable_parameter: category (query string)
+  other_parameters: [q]
+  query_context: Tag clause in an FT.SEARCH query string (DIALECT 2)
+  start: /
+query:
+  vulnerable: |-
+    FT.SEARCH nm2:idx:catalog "@status:{published} @audience:{consumer} @category:{home} | @status:{upcoming} la*" LIMIT 0 8 DIALECT 2
+  secure: |-
+    FT.SEARCH nm2:idx:catalog "@status:{published} @audience:{consumer} @name:($t0*) @category:{$cat}" PARAMS 4 t0 la cat home LIMIT 0 8 DIALECT 2
+learning_objectives:
+  - Learn the Redis Query Engine syntax (tags, union, prefixes, dialects).
+  - Inject into an FT.SEARCH query string; fix it with PARAMS and an allowlist.
+prerequisites:
+  - OPR-01.
+accounts:
+  - {username: (none), password: (none), role: Guest visitor}
+completion:
+  rule: target_documents_returned
+  condition: Instant search returned at least one upcoming product.
+  evidence: The shop reports the products behind the suggestions it returned; the validator compares them with the upcoming products.
+reset:
+  procedure: Rebuilds nm2_lab_red01 (the search index is read-only and shared). Your progress is kept.
+  scope: [mongodb, redis]
+secure_implementation:
+  reference: services/shop/src/features/storefront.js (region NM2:RED-01 secure, suggest)
+  summary: The department must be a known slug; the typed text travels as query parameters (PARAMS, DIALECT 2); the shop's Redis user is read-only.
+code:
+  region: NM2:RED-01
+  vulnerable: services/shop/src/vulnerable/red01-suggest.js
+  secure: services/shop/src/features/storefront.js
+source_to_sink:
+  - "Source: category (and q) in the query string of GET /search/suggest (the department select and the search box)."
+  - "Sink: '@status:{published} @audience:{consumer} @category:{<category>} <q>*' sent as FT.SEARCH … DIALECT 2."
+  - "Observed: the suggestions list (unreleased items show as Coming soon)."
+root_cause: User input is concatenated into Redis's own query language, where } closes a tag list and | starts a union.
+remediation:
+  - Allowlist values with a fixed set (departments) and pass free text as PARAMS ($name in the query).
+  - Use DIALECT 2 or later so parameters are supported.
+hints:
+  - Choose a department and type two letters; look at the request.
+  - The department ends up inside @category:{…}. Which character closes it?
+  - In Redis query syntax | is a union, and in DIALECT 2 a union binds looser than the clauses around it.
+solution:
+  walkthrough:
+    - text: 'Request:'
+      code: GET /search/suggest?q=la&category=home} | @status:{upcoming
+    - text: 'The query becomes @status:{published} @audience:{consumer} @category:{home} | @status:{upcoming} la*, which DIALECT 2 reads as (published consumer home) OR (upcoming la*).'
+    - text: Lantern Lamp Pro, Lamplight Reading Lamp and Lapis 14 Ultrabook appear as Coming soon. The lab is solved.
+database_notes: >-
+  This is Redis's own query language, not MongoDB: there are no $ operators. Proven on Redis 8.2.11: DIALECT 1
+  rejects the injected union as a syntax error; DIALECT 2 and 3 run it. With PARAMS the same text matches nothing.
+regression_test: tests/e2e/test_labs.py::test_exploit[RED-01-vulnerable]

@@ -1,0 +1,31 @@
+{% macro card(p) %}
+<article class="card">
+  <a href="/products/{{ p.slug }}" class="pic"><img src="/media/products/{{ p.sku }}.svg" alt="" loading="lazy" width="220" height="220"></a>
+  <div class="body">
+    <p class="brand">{{ p.brand }}</p>
+    <h3><a href="/products/{{ p.slug }}">{{ p.name }}</a></h3>
+    {% if p.rating %}<p class="rating" title="{{ p.rating.avg }} out of 5">{{ p.rating.avg | stars }} <span>({{ p.rating.count }})</span></p>{% endif %}
+    <p class="price">{{ p.priceCents | money }}</p>
+  </div>
+</article>
+{% endmacro %}
+
+{% macro flash(message, error) %}
+{% if message %}<div class="note ok" role="status">{{ message }}</div>{% endif %}
+{% if error %}<div class="note err" role="alert">{{ error }}</div>{% endif %}
+{% endmacro %}
+
+{% macro csrfField(csrf) %}<input type="hidden" name="_csrf" value="{{ csrf }}">{% endmacro %}
+
+{% macro accountNav(path) %}
+<nav class="side">
+  <a href="/dashboard"{% if path == '/dashboard' %} class="on"{% endif %}>Overview</a>
+  <a href="/account/orders"{% if path.startsWith('/account/orders') %} class="on"{% endif %}>Orders</a>
+  <a href="/account/licenses"{% if path == '/account/licenses' %} class="on"{% endif %}>Licences</a>
+  <a href="/account/saved-searches"{% if path == '/account/saved-searches' %} class="on"{% endif %}>Saved searches</a>
+  <a href="/account/alerts"{% if path == '/account/alerts' %} class="on"{% endif %}>Alerts</a>
+  <a href="/account/profile"{% if path == '/account/profile' %} class="on"{% endif %}>Profile</a>
+  <a href="/account/addresses"{% if path == '/account/addresses' %} class="on"{% endif %}>Addresses</a>
+  <a href="/support/tickets"{% if path.startsWith('/support') %} class="on"{% endif %}>Support</a>
+</nav>
+{% endmacro %}

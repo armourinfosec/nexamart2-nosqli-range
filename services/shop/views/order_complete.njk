@@ -1,0 +1,10 @@
+{% extends "layout.njk" %}
+{% block content %}
+<div class="panel center">
+  <h1>Thank you for your order</h1>
+  <p>Order <b>{{ order.orderNumber }}</b> is confirmed. We emailed a receipt to {{ order.billing.email }}.</p>
+  <dl class="sum narrow"><dt>Total</dt><dd>{{ order.totals.totalCents | money }}</dd>{% if order.totals.discountCents %}<dt>You saved</dt><dd>{{ order.totals.discountCents | money }}</dd>{% endif %}
+    <dt>Paid with</dt><dd>{% if order.payment.method == 'giftcard' %}Gift card{% if order.payment.giftCardCents < order.totals.totalCents %} and card{% endif %}{% else %}Card ending {{ order.payment.last4 }}{% endif %}</dd></dl>
+  <p><a class="btn" href="/account/orders/{{ order.orderNumber }}">View order</a> <a class="btn ghost" href="/products">Continue shopping</a></p>
+</div>
+{% endblock %}

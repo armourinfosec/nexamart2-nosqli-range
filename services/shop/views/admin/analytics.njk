@@ -1,0 +1,22 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Analytics</h1>
+<form class="filterbar" id="analytics-form">
+  <label>Dataset <select name="dataset"><option value="orders">Orders by day</option><option value="items">Sales by department</option></select></label>
+  <label>Metric <select name="metric"><option value="revenue">Revenue</option><option value="orders">Orders</option><option value="units">Units</option></select></label>
+  <label>Period <select name="period"><option value="30d">30 days</option><option value="90d" selected>90 days</option><option value="180d">180 days</option></select></label>
+  <label>Sort <select name="sort"><option value="date">By date</option><option value="value">By value</option></select></label>
+  <label>Limit <input type="number" name="limit" min="1" max="365" value="90"></label>
+  <button class="btn small">Run</button>
+</form>
+{% if advanced %}
+<details class="panel" id="analytics-advanced"><summary>Advanced options</summary>
+  <p class="small muted">Extra pipeline stages appended to the query, for example <code>[{"$sort": {"value": -1}}, {"$limit": 10}]</code>.</p>
+  <textarea name="stages" rows="4" spellcheck="false">[]</textarea>
+</details>
+{% endif %}
+<p class="note err" id="analytics-error" hidden></p>
+<div class="chart" id="analytics-chart" aria-hidden="true"></div>
+<table class="tbl compact" id="analytics-table"><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody></tbody></table>
+{% endblock %}
+{% block scripts %}<script src="/static/js/analytics.js"></script>{% endblock %}

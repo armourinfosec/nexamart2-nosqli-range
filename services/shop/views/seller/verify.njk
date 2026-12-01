@@ -1,0 +1,13 @@
+{% extends "seller/layout.njk" %}
+{% block seller %}
+<h1>Verify a buyer</h1>
+<p>Before releasing a click-and-collect or high-value order, confirm the buyer with the email and account number they give you.</p>
+<form class="panel narrow" id="verify-form">
+  <label>Buyer email <input type="email" name="email" required></label>
+  <label>Account number <input name="accountNumber" placeholder="1234-5678" required></label>
+  <button class="btn small">Verify</button>
+</form>
+<div id="verify-result" class="panel" hidden></div>
+<p class="muted small">Integrations can call <code>POST /api/customers/search</code> with your API key (Settings). Dates and ids may be sent as Extended JSON.</p>
+{% endblock %}
+{% block scripts %}<script src="/static/js/verify-buyer.js"></script>{% endblock %}

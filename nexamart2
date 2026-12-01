@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# NexaMart2 NoSQLi Range: helper commands.
+#
+#   ./nexamart2 up                 build images and start the range (127.0.0.1 only), then print the URLs
+#   ./nexamart2 stop               stop the containers but keep them and their data
+#   ./nexamart2 down               stop and REMOVE containers, networks, volumes and the range's images
+#   ./nexamart2 status             show container status and URLs
+#   ./nexamart2 logs [service]     follow logs (shop, shop-secure, academy, validator, mongo, redis-search, redis-drops, docstore, gateway)
+#   ./nexamart2 test [pytest args] run every test suite in a separate, throwaway copy of the range
+#   ./nexamart2 reset [<LAB-ID>]   restore one lab (for example OPR-01) or every lab; academy progress is kept
+#
+# INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT. Keep it bound to 127.0.0.1.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+PROJECT="nexamart2-nosqli-range"
+compose() { docker compose "$@"; }
+random_hex() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+ensure_env() {
+  if [ ! -f .env ]; then
+    cp .env.example .env
+    local key
+    for key in $(grep -E '^[A-Z0-9_]+=change-me$' .env | cut -d= -f1); do
+      sed -i "s/^${key}=change-me$/${key}=$(random_hex)/" .env
+    done
+    chmod 600 .env
+    echo "Created .env with random internal secrets."
+  fi
+  set -a
+  # shellcheck disable=SC1091
+  . ./.env
+  set +a
+  case "${BIND_ADDRESS:-127.0.0.1}" in
+    127.0.0.1|localhost) ;;
+    *) echo "WARNING: BIND_ADDRESS=${BIND_ADDRESS} exposes an INTENTIONALLY VULNERABLE application beyond this machine." >&2 ;;
+  esac
+}
+
+load_env() { if [ -f .env ]; then set -a; . ./.env; set +a; fi; }
+
+check_docker() {
+  if ! command -v docker >/dev/null 2>&1; then
+    echo "Docker is required: https://docs.docker.com/engine/install/" >&2
+    exit 2
+  fi
+  local version major
+  version="$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo 0)"
+  major="${version%%.*}"
+  if ! [ "${major:-0}" -ge 28 ] 2>/dev/null; then
+    echo "Docker Engine 28 or newer is required (isolated internal networks). Found: ${version}" >&2
+    exit 2
+  fi
+  if ! docker compose version >/dev/null 2>&1; then
+    echo "The Docker Compose plugin is required (docker compose)." >&2
+    exit 2
+  fi
+}
+
+check_ports() {
+  local port
+  for port in "${APP_PORT:-8680}" "${DASHBOARD_PORT:-8690}"; do
+    if command -v ss >/dev/null 2>&1 && ss -ltnH "sport = :${port}" 2>/dev/null | grep -q . \
+       && ! compose ps --status running --services 2>/dev/null | grep -qx gateway; then
+      echo "Port ${port} is already in use on this machine. Free it or change APP_PORT / DASHBOARD_PORT in .env." >&2
+      exit 2
+    fi
+  done
+}
+
+shop_url() { echo "http://127.0.0.1:${APP_PORT:-8680}"; }
+academy_url() { echo "http://127.0.0.1:${DASHBOARD_PORT:-8690}"; }
+
+wait_ready() {
+  printf 'Waiting for NexaMart2 and the academy'
+  for _ in $(seq 1 150); do
+    if curl -fsS -m 4 -o /dev/null "$(shop_url)/healthz" 2>/dev/null && curl -fsS -m 4 -o /dev/null "$(academy_url)/healthz" 2>/dev/null; then
+      echo " ready."
+      return 0
+    fi
+    printf '.'
+    sleep 2
+  done
+  echo
+  echo "The range did not become ready. Check: ./nexamart2 logs" >&2
+  return 1
+}
+
+print_urls() {
+  cat <<EOF
+
+  !! INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT: keep it on 127.0.0.1, never expose it. !!
+
+  NexaMart2 (business application):   $(shop_url)
+  NoSQLi Range academy (training):    $(academy_url)
+  Learner account: jordan.blake@example.net / Jordan-Shops-2026 (each lab page lists its accounts)
+  Lab databases are prepared in the background; lab cards show "Preparing" until they are ready.
+  Reset a lab:                        ./nexamart2 reset <LAB-ID>   (or ./nexamart2 reset for all)
+  Stop and remove everything:         ./nexamart2 down
+
+EOF
+}
+
+# A second, disposable copy of the range for tests: its own project name, networks, volumes and random
+# loopback ports, so a running range and its progress are never touched.
+ISO_PROJECT="${TEST_PROJECT:-nexamart2-nosqli-test}"
+iso() { docker compose -p "$ISO_PROJECT" "$@"; }
+
+run_offline() {  # run_offline <image> <command...>: a unit suite with no network at all
+  local image="$1"; shift
+  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+    --user 10001:10001 --pids-limit 128 --memory 512m --tmpfs /tmp:size=64m,mode=1777 "$image" "$@"
+}
+
+cmd="${1:-help}"
+shift || true
+case "$cmd" in
+  up)
+    check_docker
+    ensure_env
+    check_ports
+    compose build
+    compose up -d --remove-orphans
+    wait_ready
+    print_urls
+    ;;
+  stop)
+    compose --profile "*" stop
+    ;;
+  down)
+    compose --profile "*" down --volumes --remove-orphans --rmi all
+    echo "Range removed (containers, networks, volumes and the range's images). .env is kept."
+    ;;
+  status)
+    load_env
+    compose ps
+    print_urls
+    ;;
+  logs)
+    compose logs -f "$@"
+    ;;
+  reset)
+    load_env
+    target="${1:-all}"
+    if [ -z "$(compose ps -q validator 2>/dev/null)" ]; then
+      echo "The range is not running. Start it first: ./nexamart2 up" >&2
+      exit 1
+    fi
+    compose exec -T validator python -m nexamart2_validator.reset_cli "$target"
+    ;;
+  test)
+    check_docker
+    ensure_env
+    compose --profile "*" build
+    export EDGE_SUBNET=172.30.66.0/24 FRONT_SUBNET=172.30.67.0/24 CORE_SUBNET=172.30.68.0/24 \
+           DATA_SUBNET=172.30.69.0/24 APP_PORT="" DASHBOARD_PORT=""
+    trap 'echo "== Removing the test copy of the range"; iso --profile "*" down --volumes --remove-orphans >/dev/null 2>&1 || true' EXIT
+    status=0
+    declare -A results=()
+    run_suite() {  # run_suite <name> <command...>
+      local name="$1"; shift
+      echo
+      echo "== ${name}"
+      if "$@"; then results["$name"]="passed"; else results["$name"]="FAILED"; status=1; fi
+    }
+    run_suite "Compose and binding checks" python3 tools/verify_compose.py
+    run_suite "Shop units (node:test)" run_offline nexamart2-nosqli-range/shop:1.0 sh -c 'node --test --test-concurrency=1 test/*.test.js'
+    run_suite "Validator units" run_offline nexamart2-nosqli-range/python:1.0 sh -c 'cd /srv/validator && python -m pytest -q -p no:cacheprovider tests'
+    run_suite "Academy units" run_offline nexamart2-nosqli-range/python:1.0 sh -c 'cd /srv/academy && python -m pytest -q -p no:cacheprovider tests'
+    echo
+    echo "== Starting the disposable test copy of the range ($ISO_PROJECT)"
+    if iso up -d --wait --wait-timeout 420; then
+      run_suite "End-to-end labs, business workflows, isolation and branding" iso --profile test run --rm tests python -m pytest -q -p no:cacheprovider /srv/tests/e2e "$@"
+    else
+      echo "The test copy of the range did not become healthy." >&2
+      iso ps >&2 || true
+      status=1
+      results["Start the test copy"]="FAILED"
+    fi
+    echo
+    echo "== Summary"
+    for name in "${!results[@]}"; do printf '  %-8s %s\n' "${results[$name]}" "$name"; done | sort -k2
+    if [ $status -eq 0 ]; then echo "ALL TEST SUITES PASSED"; else echo "SOME TESTS FAILED" >&2; fi
+    exit $status
+    ;;
+  help|-h|--help)
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+  *)
+    echo "Unknown command: $cmd" >&2
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+    ;;
+esac

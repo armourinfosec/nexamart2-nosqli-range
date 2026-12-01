@@ -1,0 +1,31 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField %}
+{% block content %}
+<div class="auth">
+  <h1>Sign in</h1>
+  {% if error %}<div class="note err" role="alert">{{ error }}</div>{% endif %}
+  {% if mode == 'code' %}
+    {% if codeSent %}<div class="note ok" role="status">If an account exists for that address, we've emailed a 6-digit code. It expires in 10 minutes.</div>{% endif %}
+    <form method="post" action="/account/login/code" class="panel">{{ csrfField(csrf) }}
+      <label>Email address <input type="email" name="email" value="{{ email }}" required autocomplete="username"></label>
+      <label>Sign-in code <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>
+      <button class="btn block">Sign in</button>
+    </form>
+    <form method="post" action="/account/login/code/request" class="inline">{{ csrfField(csrf) }}<input type="hidden" name="email" value="{{ email }}"><button class="linkish">Send a new code</button></form>
+    <p><a href="/account/login">Sign in with your password instead</a></p>
+  {% else %}
+    <form method="post" action="/account/login" class="panel">{{ csrfField(csrf) }}<input type="hidden" name="next" value="{{ next }}">
+      <label>Email address <input type="email" name="email" required autocomplete="username"></label>
+      <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+      <button class="btn block">Sign in</button>
+      <p class="small"><a href="/account/recover">Forgot your password?</a></p>
+    </form>
+    <form method="post" action="/account/login/code/request" class="panel">{{ csrfField(csrf) }}
+      <h3>Sign in without a password</h3>
+      <label>Email address <input type="email" name="email" required></label>
+      <button class="btn ghost block">Email me a sign-in code</button>
+    </form>
+    <p>New to NexaMart2? <a href="/account/register">Create an account</a></p>
+  {% endif %}
+</div>
+{% endblock %}
