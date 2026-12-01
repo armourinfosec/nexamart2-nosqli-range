@@ -150,6 +150,15 @@ def _inline(text) -> Markup:
     return Markup(re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped))
 
 
+# Lab manifests write NexaMart2's default address; show the address the range is actually published on.
+DEFAULT_SHOP_URL = "http://127.0.0.1:8680"
+
+
+@bp.app_template_filter("on_shop")
+def _on_shop(text):
+    return text.replace(DEFAULT_SHOP_URL, _settings().shop_public_url) if isinstance(text, str) else text
+
+
 @bp.app_template_filter("when")
 def _when(value) -> str:
     return fmt_when(value)
@@ -508,8 +517,9 @@ def environment():
                      "version": e.get("version"), "error": e.get("error") or (error and "no answer")})
     max_ms = (env or {}).get("maxQueryMs") or _settings().max_query_ms
     js_labs = [{"id": i, "known": _catalog().get(i) is not None} for i in SERVER_SIDE_JS_LABS]
+    academy_address = urlsplit(_settings().academy_public_url).netloc or request.host
     return render_template("environment.html", engines=rows, error=error, max_query_ms=max_ms,
-                           running=_running(env), js_labs=js_labs)
+                           running=_running(env), js_labs=js_labs, academy_address=academy_address)
 
 
 _DOC_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$")

@@ -12,6 +12,7 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 | Shop (business application) | `http://127.0.0.1:8680` | labs.toml ports; docker-compose.yml (gateway, `${BIND_ADDRESS:-127.0.0.1}`) |
 | Training dashboard (academy) | `http://127.0.0.1:8690` | labs.toml ports; docker-compose.yml |
 | Start / stop and remove | `./nexamart2 up` / `./nexamart2 down` | nexamart2 launcher |
+| Start on another address | `./nexamart2 up <IPv4 address on this machine>`, that run only (refused: `0.0.0.0`, hostnames, other addresses; exit 2) | nexamart2 launcher (`check_address`) |
 | Run every test suite | `./nexamart2 test` (throwaway project `nexamart2-nosqli-test`) | nexamart2 launcher |
 | Reset one lab or all | `./nexamart2 reset <LAB-ID>` / `./nexamart2 reset` | nexamart2 launcher, validator reset_cli |
 | Launch ticket validity | 300 s, single use | services/validator/nexamart2_validator/tickets.py |
@@ -92,6 +93,7 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 |---|---|---|
 | End-to-end lab regression (22 labs × benign, exploit vulnerable, exploit secure, reset) | 88 | tests/e2e/test_labs.py (88 passed) |
 | Shop units (node:test) | 27 | services/shop/test/*.test.js (27 passed) |
-| Academy units (pytest) | 131 (130 passed, 1 skipped) | services/academy/tests/test_academy.py |
+| Academy units (pytest) | 141 (140 passed, 1 skipped) | services/academy/tests/test_academy.py |
+| Launcher address switch (unittest, host) | 12 | tests/launcher/test_launcher_address.py (12 passed) |
 | Validator units (pytest) | 8 | services/validator/tests/test_validator.py (8 passed) |
 | All end-to-end tests (labs, business workflows, isolation, branding, manifests) | 119 | tests/e2e (119 passed in the full `./nexamart2 test` run) |

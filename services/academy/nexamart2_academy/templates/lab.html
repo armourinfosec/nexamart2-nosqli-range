@@ -104,7 +104,7 @@
         <div>
           <ol class="flow walkthrough">
             {% for step in lab.walkthrough %}
-              <li>{{ step.text | inline }}{% if step.code %}<pre><code>{{ step.code }}</code></pre>{% endif %}</li>
+              <li>{{ step.text | on_shop | inline }}{% if step.code %}<pre><code>{{ step.code | on_shop }}</code></pre>{% endif %}</li>
             {% endfor %}
           </ol>
         </div>

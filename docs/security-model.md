@@ -6,10 +6,15 @@ not protect against.
 
 ## Exposure
 
-* **Loopback only.** The `gateway` service is the only container that publishes ports: `127.0.0.1:8680` (shop) and
-  `127.0.0.1:8690` (academy), from `${BIND_ADDRESS:-127.0.0.1}`. The launcher prints a warning if `BIND_ADDRESS` is
-  changed to anything other than `127.0.0.1` or `localhost`. `tools/verify_compose.py`, the first suite in
+* **Loopback by default.** The `gateway` service is the only container that publishes ports: `127.0.0.1:8680`
+  (shop) and `127.0.0.1:8690` (academy), from `${BIND_ADDRESS:-127.0.0.1}`. `./nexamart2 up` always publishes on
+  `127.0.0.1` and warns if `.env` sets another `BIND_ADDRESS`. `tools/verify_compose.py`, the first suite in
   `./nexamart2 test`, fails on any other published port or binding.
+* **Another address only when asked, for one run.** `./nexamart2 up 192.168.1.7` publishes the same two ports on
+  that address instead, so the range can be reached from a trusted, isolated lab network. The launcher accepts only
+  an IPv4 address that is on one of this machine's interfaces and refuses `0.0.0.0`, hostnames and anything else
+  before starting anything. It prints a warning, never writes the address to a file, and `./nexamart2 up` without
+  an address puts the range back on `127.0.0.1`. Every machine that can reach that address can then use every flaw.
 * **No database ports are published**, not even on loopback. MongoDB, Redis and CouchDB listen only on the
   internal `data` network.
 * **No admin interfaces.** CouchDB's stock image serves the Fauxton web UI at `/_utils` (HTTP 200 in the M1 probe);
@@ -86,7 +91,8 @@ The branding suite checks this in both builds.
 
 ## Known limits
 
-* **Single-user design.** There is one learner per range. Anyone who can reach 127.0.0.1:8680 can use every flaw.
+* **Single-user design.** There is one learner per range. Anyone who can reach the published address
+  (127.0.0.1:8680 by default) can use every flaw.
 * **Server-side JavaScript is enabled** in MongoDB because BOOL-02, BLIND-02 and SEC-01 need `$where`. It is
   deprecated in MongoDB 8.0 but still executed. A learner can tie up one mongod thread for up to 4 s per request,
   two requests at a time.
@@ -95,6 +101,8 @@ The branding suite checks this in both builds.
   for every lab until the watchdog stops it.
 * **Redis licence.** Redis 8 is distributed under RSALv2, SSPLv1 and AGPLv3. This repository references the
   official `redis:8.2.11-alpine` image and does not redistribute Redis; the licence applies to that image.
-* **Not for networks.** Changing `BIND_ADDRESS` exposes deliberately exploitable software. Do not do it.
+* **Not for shared or public networks.** Publishing on any address other than `127.0.0.1` exposes deliberately
+  exploitable software to everything that can reach it. Use `./nexamart2 up <address>` only on a trusted, isolated
+  lab network, and never edit `BIND_ADDRESS` in `.env`.
 
 Stop and remove everything with `./nexamart2 down`: containers, networks, volumes and the range's images.

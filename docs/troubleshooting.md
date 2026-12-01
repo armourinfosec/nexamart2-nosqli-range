@@ -8,6 +8,7 @@ Environment page shows each engine's health.
 | Symptom | Cause and fix |
 |---|---|
 | `Docker Engine 28 or newer is required` | The internal networks use the isolated bridge gateway mode added in Docker Engine 28. Upgrade Docker. |
+| `Refusing address '…'` | `./nexamart2 up <address>` takes only an IPv4 address that is on this machine (`ip -4 -o addr show`). `0.0.0.0` and hostnames are refused on purpose. Nothing was started and `.env` is unchanged. |
 | `Port 8680 is already in use` (or 8690) | Another program, or another lab, holds the port. `labctl status` names it. Stop it, or set `APP_PORT` / `DASHBOARD_PORT` in `.env`. |
 | `Pool overlaps with other one on this address space` | Another Docker network, or a VPN route, uses `172.30.60.0/24`–`172.30.63.0/24`. Set `EDGE_SUBNET`, `FRONT_SUBNET`, `CORE_SUBNET` and `DATA_SUBNET` in `.env` to free /24s. `./nexamart2 test` uses `172.30.66.0/24`–`172.30.69.0/24`; `main.py --self-test` picks four free subnets in `172.30.100–251.x`. |
 | Images fail to build while downloading packages | Builds use `BUILD_NETWORK=host` for npm and pip. If your host blocks that, set `BUILD_NETWORK=default` in `.env`. Nothing uses the host network at run time. |
@@ -39,7 +40,7 @@ read `./nexamart2 logs validator`.
 * After a reset, secrets change. Values extracted earlier (a gift card number, a licence key, a reset token) no
   longer work.
 * To leave a lab and go back to the live store, use **Return NexaMart2 to the live store** on the Progress page, or
-  open `http://127.0.0.1:8680/session/end`.
+  open `http://127.0.0.1:8680/session/end` (or the same path on the address you gave `./nexamart2 up`).
 
 ## Timing lab (BLIND-02) is unreliable
 

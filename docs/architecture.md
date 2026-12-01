@@ -28,7 +28,7 @@ the code view.
 ## Networks
 
 ```text
-             127.0.0.1:8680                 127.0.0.1:8690
+             127.0.0.1:8680                 127.0.0.1:8690      (or <address>:8680 / :8690 after ./nexamart2 up <address>)
                    │                              │
  ┌──── edge 172.30.60.0/24 (bridge, not internal, IP masquerading off) ────┐
  │                             gateway                                     │

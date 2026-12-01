@@ -12,8 +12,13 @@
 # NexaMart2 NoSQLi Range
 
 > ⚠️ **Intentionally vulnerable security training environment.** NexaMart2 contains deliberate NoSQL injection
-> flaws in MongoDB, Redis and CouchDB queries. Run it only on your own machine. It binds to `127.0.0.1` and must
-> never be exposed on a shared or public network. Keep `BIND_ADDRESS=127.0.0.1` in `.env`.
+> flaws in MongoDB, Redis and CouchDB queries. Run it only on your own machine. It binds to `127.0.0.1` by default
+> and must never be exposed on a shared or public network. Keep `BIND_ADDRESS=127.0.0.1` in `.env`.
+>
+> To reach it from another machine on a **trusted, isolated lab network**, give the launcher one of this machine's
+> addresses: `./nexamart2 up 192.168.1.7`. Every machine that can reach that address can then use the range and its
+> deliberate flaws. The address applies to that run only and is never written to `.env`; `./nexamart2 up` with no
+> address puts the range back on `127.0.0.1`.
 
 | Interface | URL | Purpose |
 |---|---|---|
@@ -38,6 +43,7 @@ about 1.5–2 GB of free RAM, and internet access while the images build. See
 ```bash
 ./nexamart2 up        # build and start; creates .env with random internal secrets on first run
 # open http://127.0.0.1:8690, pick a lab and press "Launch lab"
+./nexamart2 up 192.168.1.7   # only on a trusted, isolated lab network: the same on this machine's LAN address
 ./nexamart2 down      # stop and remove containers, networks, volumes and the range's images
 ```
 
@@ -83,10 +89,10 @@ Without a launch ticket, NexaMart2 serves the **live store**, a separate databas
 
 | Command | What it does |
 |---|---|
-| `./nexamart2 up` | Check Docker (Engine 28+, Compose plugin), create `.env` if missing, build the images, start the range on 127.0.0.1 and print the URLs |
+| `./nexamart2 up [address]` | Check Docker (Engine 28+, Compose plugin), create `.env` if missing, build the images, start the range on 127.0.0.1 and print the URLs. With an address (an IPv4 address on this machine, for example `192.168.1.7`) the range is published there instead, for that run only, with a warning; `0.0.0.0`, hostnames and addresses not on this machine are refused before anything starts |
 | `./nexamart2 stop` | Stop the containers and keep their data |
 | `./nexamart2 down` | Stop and remove containers, networks, volumes and the range's images (`.env` is kept) |
-| `./nexamart2 status` | Show container status and the URLs |
+| `./nexamart2 status` | Show container status and the URLs, read from the running gateway (so they show the address in use) |
 | `./nexamart2 logs [service]` | Follow logs (`shop`, `shop-secure`, `academy`, `validator`, `mongo`, `redis-search`, `redis-drops`, `docstore`, `gateway`) |
 | `./nexamart2 test [pytest args]` | Run every test suite in a separate, throwaway copy of the range |
 | `./nexamart2 reset [<LAB-ID>]` | Restore one lab (for example `OPR-01`) or, without an id, every lab and the live store; progress is kept |
@@ -184,16 +190,18 @@ Last full run (`./nexamart2 test`, ALL TEST SUITES PASSED):
 | Suite | Result |
 |---|---|
 | Compose and binding checks (`tools/verify_compose.py`) | passed |
+| Launcher address switch (`tests/launcher`, host, standard library) | 12 passed |
 | Shop units (`node:test`, offline) | 27 passed |
 | Validator units (pytest, offline) | 8 passed |
-| Academy units (pytest, offline) | 130 passed, 1 skipped |
+| Academy units (pytest, offline) | 140 passed, 1 skipped |
 | End-to-end: 22 labs × 4 checks, business workflows, isolation, branding, manifests | 119 passed (88 of them lab checks) |
 
 ## Scope and limitations
 
 - **Local, single-user training only.** The range is designed for one learner on one machine. Ports are bound to
-  `127.0.0.1`; do not change `BIND_ADDRESS` to share it. For classroom or shared use, give each learner a
-  dedicated VM.
+  `127.0.0.1` by default. `./nexamart2 up <address>` lets you reach your own range from another machine on a
+  trusted, isolated lab network; it is not a way to share one range. For classroom or shared use, give each
+  learner a dedicated VM.
 - **Containers share the host kernel.** The isolation (internal networks, no host mounts, no capabilities,
   resource limits) protects the host from the lab's intended attack surface, which is database queries. It is
   not a sandbox for hostile code.

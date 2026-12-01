@@ -20,11 +20,17 @@
   <section class="card card-pad">
     <h2>Addresses</h2>
     <dl class="facts">
-      <dt>NexaMart2</dt><dd><a href="{{ settings.shop_public_url }}/" target="_blank" rel="noopener">127.0.0.1:8680</a></dd>
-      <dt>Academy</dt><dd>127.0.0.1:8690</dd>
+      <dt>NexaMart2</dt><dd><a href="{{ settings.shop_public_url }}/" target="_blank" rel="noopener">{{ settings.shop_address }}</a></dd>
+      <dt>Academy</dt><dd>{{ academy_address }}</dd>
       <dt>Running now</dt><dd>{% if running %}{{ running.lab }} ({{ 'patched' if running.mode == 'secure' else 'vulnerable' }} build){% else %}Live store{% endif %}</dd>
     </dl>
-    <p class="small muted">Both ports are published on 127.0.0.1 only, by one gateway. Nothing else is reachable from the host.</p>
+    {% if settings.loopback %}
+    <p class="small muted">Both ports are published on {{ settings.bind_host or '127.0.0.1' }} only, by one gateway. Nothing else is reachable from the host.</p>
+    {% else %}
+    <p class="small muted">Both ports are published on {{ settings.bind_host }} only, by one gateway, so every machine that can
+      reach that address can use the range: keep it on a trusted, isolated lab network. Nothing else is reachable.
+      <code>./nexamart2 up</code> with no address puts it back on 127.0.0.1.</p>
+    {% endif %}
   </section>
   <section class="card card-pad">
     <h2>Time bounds</h2>

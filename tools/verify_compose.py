@@ -3,6 +3,7 @@
 
 Reads `docker compose --profile "*" config --format json` and fails when:
   * any service other than `gateway` publishes a port, or a port is bound to anything but 127.0.0.1;
+  * SHOP_PUBLIC_URL or ACADEMY_PUBLIC_URL points anywhere but the address the gateway publishes on;
   * a service uses network_mode host, mounts the Docker socket or any host directory;
   * front, core or data is not an internal network with an isolated bridge gateway;
   * a service misses cap_drop ALL, no-new-privileges, a memory limit or a PID limit;
@@ -14,6 +15,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent.parent
 problems: list[str] = []
@@ -54,6 +56,12 @@ def main() -> int:
             fail(f"{name} has no PID limit")
         if name != "gateway" and "edge" in (svc.get("networks") or {}):
             fail(f"{name} is on the edge network")
+    bound = {p.get("host_ip") for p in (services.get("gateway", {}).get("ports") or [])}
+    for name, svc in services.items():
+        env = svc.get("environment") or {}
+        for key in ("SHOP_PUBLIC_URL", "ACADEMY_PUBLIC_URL"):
+            if key in env and urlsplit(str(env[key])).hostname not in bound:
+                fail(f"{name}: {key}={env[key]} is not on the published address ({', '.join(sorted(map(str, bound)))})")
     for net in ("front", "core", "data"):
         n = cfg["networks"].get(net, {})
         if not n.get("internal"):

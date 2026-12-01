@@ -1,7 +1,8 @@
 # Installation
 
-NexaMart2 NoSQLi Range runs entirely in Docker on your own machine. It is **intentionally vulnerable**: keep it
-bound to `127.0.0.1` and never expose it to a network.
+NexaMart2 NoSQLi Range runs entirely in Docker on your own machine. It is **intentionally vulnerable**. It binds
+to `127.0.0.1` by default; never expose it to a shared or public network. To reach it from another machine on a
+trusted, isolated lab network, see **Reaching the range from another machine** below.
 
 ## Requirements
 
@@ -13,10 +14,11 @@ bound to `127.0.0.1` and never expose it to a network.
 | Memory | About 1.5–2 GB in use once all 22 lab databases are prepared. The containers' memory limits add up to about 3 GB (MongoDB alone may use up to 1.5 GB). |
 | CPU | Any modern CPU. The first start spends some time preparing the lab databases. |
 | Network | Internet access while the images are pulled and built (npm and pip downloads). None at run time. |
-| Host tools | A POSIX shell with `bash`, `curl` and `od` for the launcher. `ss` is used, if present, to detect busy ports. |
-| Free ports | `127.0.0.1:8680` (NexaMart2) and `127.0.0.1:8690` (academy). |
+| Host tools | A POSIX shell with `bash`, `curl`, `od` and `ip` (to check an address given to `up`) for the launcher. `ss` is used, if present, to detect busy ports. |
+| Free ports | `127.0.0.1:8680` (NexaMart2) and `127.0.0.1:8690` (academy), or the same ports on the address you give `up`. |
 
-Python is not needed on the host; every test runs in containers.
+Python 3 (standard library only) is needed on the host for `./nexamart2 test`, which checks the compose file and
+the launcher there; every other suite runs in containers.
 
 ## First start
 
@@ -29,10 +31,11 @@ This:
 1. checks Docker Engine 28+ and the Compose plugin;
 2. creates `.env` from `.env.example` if it does not exist, replacing every `change-me` with a random 48-character
    hex value, and makes it readable only by you (`chmod 600`);
-3. warns loudly if `BIND_ADDRESS` is anything other than `127.0.0.1` or `localhost`;
+3. publishes on `127.0.0.1` (or on the address given to `up`, see below), whatever `BIND_ADDRESS` in `.env` or in
+   your shell says, and warns if `.env` sets anything other than `127.0.0.1` or `localhost`;
 4. stops if port 8680 or 8690 is already taken by something else;
 5. builds the images and starts the project `nexamart2-nosqli-range`;
-6. waits until NexaMart2 and the academy answer, then prints the URLs.
+6. waits until NexaMart2 and the academy answer on the published address, then prints the URLs.
 
 The first build takes several minutes. When the containers are up, the validator prepares the **live store**
 first and then the **22 lab databases in the background** (MongoDB database, accounts, validators, indexes and
@@ -45,6 +48,30 @@ seed for each, plus their Redis namespaces and the CouchDB Seller Hub databases)
 | NoSQLi Range academy (training dashboard) | http://127.0.0.1:8690 |
 
 Open the academy, choose a lab and press **Launch lab**.
+
+## Reaching the range from another machine
+
+Only on a **trusted, isolated lab network**: once published on a LAN address, every machine that can reach that
+address can use NexaMart2 and its deliberate flaws. Give `up` one of this machine's IPv4 addresses
+(`ip -4 -o addr show` lists them):
+
+```bash
+./nexamart2 up 192.168.1.7   # NexaMart2 on http://192.168.1.7:8680, the academy on http://192.168.1.7:8690
+./nexamart2 up               # back on 127.0.0.1
+```
+
+* The address is used for that run only. It reaches Docker Compose as `BIND_ADDRESS` in the launcher's environment
+  and is never written to `.env` or any other file. `./nexamart2 up` without an address always returns the range
+  to `127.0.0.1`.
+* Both ports move to that address and nothing else is published; `127.0.0.1:8680` no longer answers. The
+  academy's links, launches, mail links and form checks use the same address (`SHOP_PUBLIC_URL` and
+  `ACADEMY_PUBLIC_URL` follow it). The containers keep talking to each other by their internal names.
+* `status`, `reset`, `stop` and `logs` find the address from the running gateway (`docker compose port`), and
+  `./nexamart2 test` always uses its own copy on loopback.
+* Refused before anything is built, started or written (exit code 2): `0.0.0.0` (every interface; name the one LAN
+  address instead), hostnames, anything that is not a dotted-decimal IPv4 address, and addresses that are not on
+  this machine.
+* The harness passes an address through: `labctl up nosqli 192.168.1.7`.
 
 ## Accounts
 
@@ -68,10 +95,10 @@ NexaMart2 sends to the addresses above (sign-in codes, reset links) appears on t
 
 | Command | What it does |
 |---|---|
-| `./nexamart2 up` | Build and start the range, then print the URLs |
+| `./nexamart2 up [address]` | Build and start the range on 127.0.0.1, or on the given address of this machine for that run only, then print the URLs |
 | `./nexamart2 stop` | Stop the containers and keep them and their data |
 | `./nexamart2 down` | Stop and remove containers, networks, volumes and the range's images; `.env` is kept |
-| `./nexamart2 status` | `docker compose ps` and the URLs |
+| `./nexamart2 status` | `docker compose ps` and the URLs, read from the running gateway |
 | `./nexamart2 logs [service]` | Follow the logs of every service or of one: `gateway`, `shop`, `shop-secure`, `academy`, `validator`, `mongo`, `redis-search`, `redis-drops`, `docstore` |
 | `./nexamart2 test [pytest args]` | Run every test suite in a separate, throwaway copy of the range (project `nexamart2-nosqli-test`, subnets `172.30.66–69.0/24`, random loopback ports), removed afterwards |
 | `./nexamart2 reset [<LAB-ID>]` | Restore one lab (for example `./nexamart2 reset OPR-01`) or, without an id, every lab and the live store. Academy progress is kept. The range must be running |
@@ -85,7 +112,7 @@ marks.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `BIND_ADDRESS` | `127.0.0.1` | Address the gateway publishes on. **Keep `127.0.0.1`.** |
+| `BIND_ADDRESS` | `127.0.0.1` | Address the gateway publishes on when Compose is run directly. **Keep `127.0.0.1`.** The launcher ignores it: use `./nexamart2 up <address>` for one run on another address. |
 | `APP_PORT`, `DASHBOARD_PORT` | `8680`, `8690` | Host ports for NexaMart2 and the academy |
 | `EDGE_SUBNET`, `FRONT_SUBNET`, `CORE_SUBNET`, `DATA_SUBNET` | `172.30.60.0/24` … `172.30.63.0/24` | Pinned subnets of the four networks |
 | `BUILD_NETWORK` | `host` | Network used only while images build (npm and pip downloads), never at run time |

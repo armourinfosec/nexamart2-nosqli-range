@@ -8,7 +8,8 @@
                                           OPR-01 end to end, check the patched build, reset and isolation, write the
                                           results and remove the copy again (about 3-5 minutes)
 
-INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT. Everything binds to 127.0.0.1. Stop and remove the range with
+INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT. It binds to 127.0.0.1 (the self-test copy always does; only
+`./nexamart2 up <address>` publishes it elsewhere, for a trusted lab network). Stop and remove the range with
 ./nexamart2 down.
 """
 from __future__ import annotations
@@ -51,7 +52,7 @@ def selftest_settings() -> tuple[str, dict]:
         nets = [f"172.30.{b + i}.0/24" for i in range(4)]
         if not used.intersection(nets):
             env = {"EDGE_SUBNET": nets[0], "FRONT_SUBNET": nets[1], "CORE_SUBNET": nets[2], "DATA_SUBNET": nets[3],
-                   "APP_PORT": "", "DASHBOARD_PORT": ""}
+                   "APP_PORT": "", "DASHBOARD_PORT": "", "BIND_ADDRESS": "127.0.0.1"}  # always loopback
             return f"{SELFTEST_PROJECT}-{b}", env
     raise RuntimeError("no free subnet block for the self-test copy")
 

@@ -50,6 +50,20 @@ class Settings:
     def shop_origin(self) -> str:
         return origin_of(self.shop_public_url)
 
+    @property
+    def shop_address(self) -> str:
+        """host:port of NexaMart2 as the browser reaches it, for example 127.0.0.1:8680."""
+        return urlsplit(self.shop_public_url).netloc
+
+    @property
+    def bind_host(self) -> str:
+        """The address the range is published on (SHOP_PUBLIC_URL's host: 127.0.0.1 unless `up` got one)."""
+        return urlsplit(self.shop_public_url).hostname or ""
+
+    @property
+    def loopback(self) -> bool:
+        return self.bind_host in ("127.0.0.1", "localhost", "")
+
 
 def _int(value: str | None, default: int) -> int:
     try:

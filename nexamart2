@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # NexaMart2 NoSQLi Range: helper commands.
 #
-#   ./nexamart2 up                 build images and start the range (127.0.0.1 only), then print the URLs
+#   ./nexamart2 up [address]       build images and start the range on 127.0.0.1, or on one of this machine's
+#                                  IPv4 addresses for a trusted lab network (./nexamart2 up 192.168.1.7)
 #   ./nexamart2 stop               stop the containers but keep them and their data
 #   ./nexamart2 down               stop and REMOVE containers, networks, volumes and the range's images
 #   ./nexamart2 status             show container status and URLs
@@ -9,7 +10,9 @@
 #   ./nexamart2 test [pytest args] run every test suite in a separate, throwaway copy of the range
 #   ./nexamart2 reset [<LAB-ID>]   restore one lab (for example OPR-01) or every lab; academy progress is kept
 #
-# INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT. Keep it bound to 127.0.0.1.
+# INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT. It binds to 127.0.0.1 unless you give `up` an address; any
+# other address makes it reachable by every machine that can reach that address. `./nexamart2 up` returns it
+# to 127.0.0.1. The address is for that run only and is never written to .env or any other file.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -33,9 +36,43 @@ ensure_env() {
   set +a
   case "${BIND_ADDRESS:-127.0.0.1}" in
     127.0.0.1|localhost) ;;
-    *) echo "WARNING: BIND_ADDRESS=${BIND_ADDRESS} exposes an INTENTIONALLY VULNERABLE application beyond this machine." >&2 ;;
+    *) echo "WARNING: .env sets BIND_ADDRESS=${BIND_ADDRESS}. ./nexamart2 ignores it (give up an address instead), but plain docker compose would expose the INTENTIONALLY VULNERABLE range there. Put back BIND_ADDRESS=127.0.0.1." >&2 ;;
   esac
 }
+
+# ------------------------------------------------------------------ the address the range is published on
+LOOPBACK="127.0.0.1"
+IPV4_OCTET='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+IPV4_RE="^${IPV4_OCTET}(\.${IPV4_OCTET}){3}\$"
+
+host_addresses() {  # every IPv4 address on this machine's interfaces, one per line
+  if command -v ip >/dev/null 2>&1; then
+    ip -4 -o addr show 2>/dev/null | awk '{ split($4, a, "/"); print a[1] }'
+  elif command -v hostname >/dev/null 2>&1; then
+    hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9.]+$' || true
+  fi
+}
+
+refuse_address() {  # refuse_address <address> <reason>: one line on stderr, exit code 2, nothing started
+  echo "Refusing address '$1': $2" >&2
+  exit 2
+}
+
+# check_address <argument>: prints the address `up` publishes on, or refuses (exit 2) before anything starts.
+check_address() {
+  local addr="${1-}"
+  case "$addr" in
+    ""|127.0.0.1|localhost) echo "$LOOPBACK"; return 0 ;;
+    0.0.0.0) refuse_address "$addr" "it publishes on every interface; give the one LAN address to use instead (ip -4 -o addr show)." ;;
+  esac
+  [[ "$addr" =~ $IPV4_RE ]] \
+    || refuse_address "$addr" "not a dotted-decimal IPv4 address (hostnames are not accepted); give one of this machine's addresses (ip -4 -o addr show)."
+  host_addresses | grep -qxF -- "$addr" \
+    || refuse_address "$addr" "it is not on any of this machine's interfaces (ip -4 -o addr show)."
+  echo "$addr"
+}
+
+is_loopback() { [ "$1" = "$LOOPBACK" ] || [ "$1" = "localhost" ]; }
 
 load_env() { if [ -f .env ]; then set -a; . ./.env; set +a; fi; }
 
@@ -68,13 +105,39 @@ check_ports() {
   done
 }
 
-shop_url() { echo "http://127.0.0.1:${APP_PORT:-8680}"; }
-academy_url() { echo "http://127.0.0.1:${DASHBOARD_PORT:-8690}"; }
+# The URLs come from the running gateway (docker compose port), never from a file: status, reset and the
+# readiness wait always show and use the address the range is actually published on.
+SHOP_URL=""
+ACADEMY_URL=""
+published() { compose port gateway "$1" 2>/dev/null | head -n 1 || true; }
+find_urls() {
+  local shop academy
+  shop="$(published 8080)"
+  academy="$(published 8090)"
+  SHOP_URL="${shop:+http://${shop}}"
+  ACADEMY_URL="${academy:+http://${academy}}"
+}
+bound_address() { local hostport="${SHOP_URL#http://}"; echo "${hostport%:*}"; }
+shop_url() { echo "$SHOP_URL"; }
+academy_url() { echo "$ACADEMY_URL"; }
+
+network_warning() {  # network_warning <address>
+  cat >&2 <<EOF
+
+  !! WARNING: the INTENTIONALLY VULNERABLE range is published on $1, not on 127.0.0.1. !!
+  Every machine that can reach $1 can use NexaMart2 and its deliberate flaws.
+  Use it only on a trusted, isolated lab network.
+  Run ./nexamart2 up (no address) to put it back on 127.0.0.1.
+
+EOF
+}
 
 wait_ready() {
   printf 'Waiting for NexaMart2 and the academy'
   for _ in $(seq 1 150); do
-    if curl -fsS -m 4 -o /dev/null "$(shop_url)/healthz" 2>/dev/null && curl -fsS -m 4 -o /dev/null "$(academy_url)/healthz" 2>/dev/null; then
+    find_urls
+    if [ -n "$SHOP_URL" ] && [ -n "$ACADEMY_URL" ] \
+       && curl -fsS -m 4 -o /dev/null "$(shop_url)/healthz" 2>/dev/null && curl -fsS -m 4 -o /dev/null "$(academy_url)/healthz" 2>/dev/null; then
       echo " ready."
       return 0
     fi
@@ -87,9 +150,14 @@ wait_ready() {
 }
 
 print_urls() {
+  local addr
+  addr="$(bound_address)"
+  if is_loopback "$addr"; then
+    printf '\n  !! INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT: published on 127.0.0.1 only. Never expose it. !!\n'
+  else
+    network_warning "$addr" 2>&1
+  fi
   cat <<EOF
-
-  !! INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT: keep it on 127.0.0.1, never expose it. !!
 
   NexaMart2 (business application):   $(shop_url)
   NoSQLi Range academy (training):    $(academy_url)
@@ -116,8 +184,12 @@ cmd="${1:-help}"
 shift || true
 case "$cmd" in
   up)
+    if [ $# -gt 1 ]; then echo "Usage: ./nexamart2 up [address]" >&2; exit 2; fi
+    address="$(check_address "${1-}")" || exit 2   # refused before anything is built, started or written
     check_docker
     ensure_env
+    export BIND_ADDRESS="$address"                  # this run only; wins over .env, never written anywhere
+    is_loopback "$address" || network_warning "$address"
     check_ports
     compose build
     compose up -d --remove-orphans
@@ -134,7 +206,12 @@ case "$cmd" in
   status)
     load_env
     compose ps
-    print_urls
+    find_urls
+    if [ -n "$SHOP_URL" ]; then
+      print_urls
+    else
+      echo "The range is not running. Start it: ./nexamart2 up [address]"
+    fi
     ;;
   logs)
     compose logs -f "$@"
@@ -151,6 +228,7 @@ case "$cmd" in
   test)
     check_docker
     ensure_env
+    export BIND_ADDRESS="$LOOPBACK"   # the test copy is always on loopback, whatever the environment says
     compose --profile "*" build
     export EDGE_SUBNET=172.30.66.0/24 FRONT_SUBNET=172.30.67.0/24 CORE_SUBNET=172.30.68.0/24 \
            DATA_SUBNET=172.30.69.0/24 APP_PORT="" DASHBOARD_PORT=""
@@ -164,6 +242,7 @@ case "$cmd" in
       if "$@"; then results["$name"]="passed"; else results["$name"]="FAILED"; status=1; fi
     }
     run_suite "Compose and binding checks" python3 tools/verify_compose.py
+    run_suite "Launcher address switch" python3 tests/launcher/test_launcher_address.py
     run_suite "Shop units (node:test)" run_offline nexamart2-nosqli-range/shop:1.0 sh -c 'node --test --test-concurrency=1 test/*.test.js'
     run_suite "Validator units" run_offline nexamart2-nosqli-range/python:1.0 sh -c 'cd /srv/validator && python -m pytest -q -p no:cacheprovider tests'
     run_suite "Academy units" run_offline nexamart2-nosqli-range/python:1.0 sh -c 'cd /srv/academy && python -m pytest -q -p no:cacheprovider tests'
@@ -184,11 +263,11 @@ case "$cmd" in
     exit $status
     ;;
   help|-h|--help)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
     ;;
   *)
     echo "Unknown command: $cmd" >&2
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

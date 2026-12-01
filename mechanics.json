@@ -26,6 +26,12 @@
    "source": "nexamart2 launcher"
   },
   {
+   "name": "start on another address",
+   "group": "controls",
+   "value": "./nexamart2 up <IPv4 address on this machine> (that run only)",
+   "source": "nexamart2 launcher (check_address)"
+  },
+  {
    "name": "test command",
    "group": "controls",
    "value": "./nexamart2 test",
@@ -279,8 +285,14 @@
   {
    "name": "academy unit tests",
    "group": "tests",
-   "value": 131,
-   "source": "services/academy/tests/test_academy.py (130 passed, 1 skipped)"
+   "value": 141,
+   "source": "services/academy/tests/test_academy.py (140 passed, 1 skipped)"
+  },
+  {
+   "name": "launcher address tests",
+   "group": "tests",
+   "value": 12,
+   "source": "tests/launcher/test_launcher_address.py (12 passed)"
   },
   {
    "name": "validator unit tests",

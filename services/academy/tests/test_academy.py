@@ -386,7 +386,9 @@ def test_mail_body_linkify_rules():
     assert html.count("<a ") == 1
 
 
-def test_environment_page(client):
+def test_environment_page(docs_dir):
+    # ACADEMY_PUBLIC_URL as compose sets it by default.
+    client = make_app(docs_dir, academy_public_url="http://127.0.0.1:8690").test_client()
     html = client.get("/environment").get_data(as_text=True)
     for text in ("MongoDB 8.0.38", "Redis (search) 8.2.11", "CouchDB 3.5.3", "8680", "8690", "4000 ms",
                  "deprecates server-side JavaScript", "BOOL-02", "BLIND-02", "SEC-01", "no admin UI"):
@@ -582,3 +584,57 @@ def test_wsgi_preview_mode(monkeypatch):
     assert wsgi.app.config["SESSION_COOKIE_NAME"] == "nexamart2_academy_sid"
     assert wsgi.app.test_client().get("/").status_code == 200
     sys.modules.pop("nexamart2_academy.wsgi", None)
+
+
+# ---------------------------------------------------------------------------- the address the range is published on
+# `./nexamart2 up 192.168.1.7` sets SHOP_PUBLIC_URL and ACADEMY_PUBLIC_URL to that address for one run.
+LAN_SHOP, LAN_ACADEMY = "http://192.168.1.7:8680", "http://192.168.1.7:8690"
+
+
+@pytest.fixture()
+def lan_client(docs_dir):
+    return make_app(docs_dir, client=PreviewClient(shop_public_url=LAN_SHOP), shop_public_url=LAN_SHOP,
+                    academy_public_url=LAN_ACADEMY).test_client()
+
+
+def test_addresses_are_loopback_by_default(client):
+    env = client.get("/environment").get_data(as_text=True)
+    assert ">127.0.0.1:8680</a>" in env and "published on 127.0.0.1 only" in env
+    assert "trusted, isolated lab network" not in env
+    assert "Everything runs on 127.0.0.1:8680." in client.get("/accounts").get_data(as_text=True)
+    assert "http://127.0.0.1:8680/giftcards/balance" in client.get("/labs/BOOL-01").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("path", ["/", "/progress", "/accounts", "/mailbox", "/environment", "/labs/BOOL-01",
+                                  "/labs/OPR-01"])
+def test_links_follow_the_published_address(lan_client, path):
+    response = lan_client.get(path)
+    html = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "127.0.0.1:8680" not in html and "127.0.0.1:8690" not in html
+    topbar = html.split('<header class="topbar">')[1].split("</header>")[0]
+    assert f'<a href="{LAN_SHOP}/" target="_blank" rel="noopener">Open NexaMart2 ↗</a>' in topbar
+    assert f"form-action 'self' {LAN_SHOP}" in response.headers["Content-Security-Policy"]
+
+
+def test_pages_name_the_published_address(lan_client):
+    env = lan_client.get("/environment").get_data(as_text=True)
+    assert ">192.168.1.7:8680</a>" in env and "<dd>192.168.1.7:8690</dd>" in env
+    assert "published on 192.168.1.7 only" in env and "trusted, isolated lab network" in env
+    accounts = lan_client.get("/accounts").get_data(as_text=True)
+    assert f'href="{LAN_SHOP}/account/login"' in accounts and "Everything runs on 192.168.1.7:8680." in accounts
+    assert f"{LAN_SHOP}/session/end" in lan_client.get("/progress").get_data(as_text=True)
+    lab = lan_client.get("/labs/BOOL-01").get_data(as_text=True)
+    assert f's.get(&#34;{LAN_SHOP}/giftcards&#34;)' in lab or f's.get("{LAN_SHOP}/giftcards")' in lab
+
+
+def test_launch_and_origin_check_use_the_published_address(lan_client):
+    lab_id = CATALOG.labs[0].id
+    token = csrf_of(lan_client)
+    response = lan_client.post(f"/labs/{lab_id}/launch", data={"csrf_token": token, "mode": "vulnerable"},
+                               headers={"Origin": LAN_ACADEMY})
+    assert response.status_code == 303
+    assert response.headers["Location"].startswith(f"{LAN_SHOP}/session/start?ticket=")
+    refused = lan_client.post(f"/labs/{lab_id}/launch", data={"csrf_token": token, "mode": "vulnerable"},
+                              headers={"Origin": "http://127.0.0.1:8690"})
+    assert refused.status_code == 403
