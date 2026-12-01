@@ -128,8 +128,8 @@ def test_shell_theme_logo_and_names(client, path):
     nav = re.findall(r'<nav class="top-links".*?</nav>', html, re.S)[0]
     assert re.findall(r">([A-Za-z]+)</a>", nav) == ["Labs", "Progress", "Accounts", "Mailbox", "Environment", "Docs"]
     assert nav.count('class="active"') == 1
-    assert "NexaMart2: live store" in topbar
-    assert "Engines: MongoDB · Redis · CouchDB" in topbar
+    assert ">Live store</span>" in topbar
+    assert ">MongoDB · Redis · CouchDB</span>" in topbar
     assert topbar.index("Open NexaMart2 ↗") < topbar.index("theme-toggle")
     assert 'class="warning-bar" role="note"' in html and "NoSQL injection flaws" in html
     footer = " ".join(html.split('<footer class="footer container">')[1].split("</footer>")[0].split())
@@ -204,7 +204,8 @@ def test_preparing_and_running_badges(docs_dir):
     html = client.get("/").get_data(as_text=True)
     assert '<span class="badge b-preparing">Preparing</span>' in html
     assert '<span class="badge b-active">Running</span>' in html
-    assert f"NexaMart2: {lab.id} running (patched build)" in html
+    assert f">{lab.id} · patched</span>" in html
+    assert f'title="NexaMart2 is serving {lab.id} (patched build)"' in html
 
 
 # ---------------------------------------------------------------------------- lab page

@@ -352,3 +352,13 @@ pre.mail-body a { color: var(--accent); }
   .filters-bar .controls > * { flex: 1 1 140px; min-width: 0; }
   .grid.kpis { grid-template-columns: minmax(0, 1fr); }
 }
+/* Top bar: one row on wide screens (live store or a running lab). The status area never wraps inside itself;
+   when the row is too narrow it moves to its own line instead. Below 981 px the shared rules stack the bar. */
+@media (min-width: 981px) {
+  .topbar { flex-wrap: wrap; padding: 12px 14px; column-gap: 12px; row-gap: 8px; }
+  .brand { gap: 8px; }
+  .top-links { gap: 0; }
+  .top-links a { padding: 6px 6px; }
+  .env { flex-wrap: nowrap; white-space: nowrap; gap: 6px; font-size: 12px; }
+  .env .pill { padding: 4px 8px; }
+}

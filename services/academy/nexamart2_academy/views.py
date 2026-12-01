@@ -164,18 +164,19 @@ def _md(text) -> Markup:
 def _pills() -> list[dict]:
     env, error = _academy().env.get()
     running = _running(env)
+    # Short pill texts keep the top bar on one row at 1280 px; the title carries the full sentence.
     if error:
-        shop = {"state": "bad", "text": "NexaMart2: status unavailable", "title": error}
+        shop = {"state": "bad", "text": "Status unavailable", "title": f"NexaMart2 status unavailable: {error}"}
     elif running:
-        shop = {"state": "ok", "text": f"NexaMart2: {running['lab']} running ({MODE_LABELS[running['mode']]})",
-                "title": "The lab NexaMart2 is currently serving"}
+        shop = {"state": "ok", "text": f"{running['lab']} · {MODE_LABELS[running['mode']].split()[0]}",
+                "title": f"NexaMart2 is serving {running['lab']} ({MODE_LABELS[running['mode']]})"}
     else:
-        shop = {"state": "ok", "text": "NexaMart2: live store", "title": "No lab is running: NexaMart2 serves its live store"}
+        shop = {"state": "ok", "text": "Live store", "title": "No lab is running: NexaMart2 serves its live store"}
     engines = (env or {}).get("engines") or {}
     healthy = bool(engines) and all(isinstance(e, dict) and e.get("ok") for e in engines.values())
     detail = ", ".join(f"{key} {(e or {}).get('version') or ('ok' if (e or {}).get('ok') else 'down')}"
                        for key, e in engines.items()) if engines else (error or "No answer from the validator")
-    return [shop, {"state": "ok" if healthy else "bad", "text": "Engines: MongoDB · Redis · CouchDB", "title": detail}]
+    return [shop, {"state": "ok" if healthy else "bad", "text": "MongoDB · Redis · CouchDB", "title": f"Engines: {detail}"}]
 
 
 @bp.app_context_processor
