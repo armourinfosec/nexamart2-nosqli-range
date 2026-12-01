@@ -286,13 +286,25 @@
    "name": "academy unit tests",
    "group": "tests",
    "value": 141,
-   "source": "services/academy/tests/test_academy.py (140 passed, 1 skipped)"
+   "source": "services/academy/tests/test_academy.py (141 passed, 0 skipped)"
   },
   {
-   "name": "launcher address tests",
+   "name": "launcher tests",
    "group": "tests",
-   "value": 12,
-   "source": "tests/launcher/test_launcher_address.py (12 passed)"
+   "value": 25,
+   "source": "tests/launcher/*.py: address switch and test counting (25 passed)"
+  },
+  {
+   "name": "self-test steps",
+   "group": "tests",
+   "value": 6,
+   "source": "tests/selftest.py in ./nexamart2 test (6 passed)"
+  },
+  {
+   "name": "whole test run",
+   "group": "tests",
+   "value": 327,
+   "source": "./nexamart2 test: TOTAL: 327 passed, 0 failed, 0 skipped"
   },
   {
    "name": "validator unit tests",

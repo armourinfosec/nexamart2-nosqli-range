@@ -185,16 +185,23 @@ build fails, leaves the lab unsolved and leaks no target record; and a reset giv
 secrets while keeping progress. Blind labs extract their secrets end to end (character-class bisection, and
 timing for BLIND-02).
 
+Every test in the repository runs, and the run ends with one count across all suites. A skipped test makes the run
+fail just like a failed one, so "ALL TEST SUITES PASSED" means everything ran. The academy units compare the
+dashboard's stylesheet, theme script and logos with the harness's shared `templates/` folder (beside the labs, or
+`NEXAMART2_TEMPLATES_DIR`), which the launcher streams into the offline test container.
+
 Last full run (`./nexamart2 test`, ALL TEST SUITES PASSED):
 
 | Suite | Result |
 |---|---|
-| Compose and binding checks (`tools/verify_compose.py`) | passed |
-| Launcher address switch (`tests/launcher`, host, standard library) | 12 passed |
+| Compose and binding checks (`tools/verify_compose.py`, host) | 1 passed |
+| Launcher: address switch and test counting (`tests/launcher`, host, standard library) | 25 passed |
 | Shop units (`node:test`, offline) | 27 passed |
 | Validator units (pytest, offline) | 8 passed |
-| Academy units (pytest, offline) | 140 passed, 1 skipped |
+| Academy units (pytest, offline) | 141 passed |
 | End-to-end: 22 labs × 4 checks, business workflows, isolation, branding, manifests | 119 passed (88 of them lab checks) |
+| Self-test (`tests/selftest.py`: move, act, hud, secure, reset, isolation) | 6 passed |
+| **TOTAL** | **327 passed, 0 failed, 0 skipped** |
 
 ## Scope and limitations
 

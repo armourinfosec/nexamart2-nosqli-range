@@ -66,6 +66,8 @@ class Launcher(unittest.TestCase):
         self.app.mkdir()
         shutil.copy2(APP / "nexamart2", self.app / "nexamart2")
         shutil.copy2(APP / ".env.example", self.app / ".env.example")
+        (self.app / "tools").mkdir()
+        shutil.copy2(APP / "tools" / "count_tests.py", self.app / "tools" / "count_tests.py")
         env_text = (APP / ".env.example").read_text().replace("=change-me", "=0123456789abcdef")
         (self.app / ".env").write_text(env_text)
         bin_dir = self.dir / "bin"
@@ -168,7 +170,7 @@ class Launcher(unittest.TestCase):
             self.assertIn(text, warning)
         self.assertEqual(self.env_snapshot(), before, ".env must be unchanged")
         self.assertNotIn(address, (self.app / ".env").read_text())
-        self.assertEqual(sorted(p.name for p in self.app.iterdir()), [".env", ".env.example", "nexamart2"])
+        self.assertEqual(sorted(p.name for p in self.app.iterdir()), [".env", ".env.example", "nexamart2", "tools"])
 
         # Back to loopback with a plain `up`.
         r = self.run_launcher("up")

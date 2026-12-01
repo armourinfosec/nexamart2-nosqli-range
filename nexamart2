@@ -174,10 +174,27 @@ EOF
 ISO_PROJECT="${TEST_PROJECT:-nexamart2-nosqli-test}"
 iso() { docker compose -p "$ISO_PROJECT" "$@"; }
 
-run_offline() {  # run_offline <image> <command...>: a unit suite with no network at all
+run_offline() {  # run_offline <image> <command...>: a unit suite with no network at all (stdin is passed in)
   local image="$1"; shift
-  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+  docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
     --user 10001:10001 --pids-limit 128 --memory 512m --tmpfs /tmp:size=64m,mode=1777 "$image" "$@"
+}
+
+# The harness's shared dashboard layout and logos (templates/ beside the labs). The academy units compare the
+# dashboard's academy.css, theme.js and logos with them byte for byte. They are streamed into the offline test
+# container as a tar on stdin (read-only copy in its tmpfs), so nothing from the host is mounted.
+TEMPLATES_DIR="${NEXAMART2_TEMPLATES_DIR:-$(cd ../.. && pwd)/templates}"
+TEMPLATE_FILES=(academy-layout/academy.css academy-layout/theme.js brand/armour-infosec-on-dark-320.png
+                brand/armour-infosec-shield-32.png brand/armour-infosec-shield-192.png)
+academy_units() {
+  local inner='cd /srv/academy && python -m pytest -q -p no:cacheprovider tests'
+  if [ -d "$TEMPLATES_DIR" ]; then
+    tar -C "$TEMPLATES_DIR" -cf - "${TEMPLATE_FILES[@]}" | run_offline nexamart2-nosqli-range/python:1.0 sh -c \
+      "mkdir -p /tmp/templates && tar -xf - -C /tmp/templates && NEXAMART2_TEMPLATES_DIR=/tmp/templates && export NEXAMART2_TEMPLATES_DIR && ${inner}"
+  else
+    echo "Shared templates not found at ${TEMPLATES_DIR} (set NEXAMART2_TEMPLATES_DIR): the shared-layout test will be skipped." >&2
+    run_offline nexamart2-nosqli-range/python:1.0 sh -c "$inner" </dev/null
+  fi
 }
 
 cmd="${1:-help}"
@@ -232,34 +249,55 @@ case "$cmd" in
     compose --profile "*" build
     export EDGE_SUBNET=172.30.66.0/24 FRONT_SUBNET=172.30.67.0/24 CORE_SUBNET=172.30.68.0/24 \
            DATA_SUBNET=172.30.69.0/24 APP_PORT="" DASHBOARD_PORT=""
-    trap 'echo "== Removing the test copy of the range"; iso --profile "*" down --volumes --remove-orphans >/dev/null 2>&1 || true' EXIT
+    LOGDIR="$(mktemp -d)"
+    trap 'echo "== Removing the test copy of the range"; iso --profile "*" down --volumes --remove-orphans >/dev/null 2>&1 || true; rm -rf "$LOGDIR"' EXIT
     status=0
+    total_passed=0 total_failed=0 total_skipped=0
+    order=()
     declare -A results=()
-    run_suite() {  # run_suite <name> <command...>
-      local name="$1"; shift
+    record() {  # record <name> <passed> <failed> <skipped>
+      local verdict="passed"
+      if [ "$3" -gt 0 ]; then verdict="FAILED"; status=1; elif [ "$4" -gt 0 ]; then verdict="SKIPPED"; status=1; fi
+      total_passed=$((total_passed + $2)) total_failed=$((total_failed + $3)) total_skipped=$((total_skipped + $4))
+      order+=("$1")
+      results["$1"]="$(printf '%-8s %s: %s passed, %s failed, %s skipped' "$verdict" "$1" "$2" "$3" "$4")"
+    }
+    run_suite() {  # run_suite <name> <kind> <command...>: run one suite, show its output and count its tests
+      local name="$1" kind="$2" log rc passed failed skipped
+      shift 2
+      log="$LOGDIR/suite-${#order[@]}.log"
       echo
       echo "== ${name}"
-      if "$@"; then results["$name"]="passed"; else results["$name"]="FAILED"; status=1; fi
+      set +e
+      "$@" 2>&1 | tee "$log"
+      rc=${PIPESTATUS[0]}
+      set -e
+      read -r passed failed skipped < <(python3 tools/count_tests.py "$kind" "$log" "$rc" 2>/dev/null || echo "0 1 0")
+      : "${passed:=0}" "${failed:=1}" "${skipped:=0}"
+      record "$name" "$passed" "$failed" "$skipped"
     }
-    run_suite "Compose and binding checks" python3 tools/verify_compose.py
-    run_suite "Launcher address switch" python3 tests/launcher/test_launcher_address.py
-    run_suite "Shop units (node:test)" run_offline nexamart2-nosqli-range/shop:1.0 sh -c 'node --test --test-concurrency=1 test/*.test.js'
-    run_suite "Validator units" run_offline nexamart2-nosqli-range/python:1.0 sh -c 'cd /srv/validator && python -m pytest -q -p no:cacheprovider tests'
-    run_suite "Academy units" run_offline nexamart2-nosqli-range/python:1.0 sh -c 'cd /srv/academy && python -m pytest -q -p no:cacheprovider tests'
+    run_suite "Compose and binding checks" check python3 tools/verify_compose.py
+    run_suite "Launcher (address switch, test counting)" unittest python3 -m unittest discover -v -s tests/launcher -p 'test_*.py'
+    run_suite "Shop units (node:test)" node run_offline nexamart2-nosqli-range/shop:1.0 sh -c 'node --test --test-concurrency=1 test/*.test.js' </dev/null
+    run_suite "Validator units" pytest run_offline nexamart2-nosqli-range/python:1.0 sh -c 'cd /srv/validator && python -m pytest -q -p no:cacheprovider tests' </dev/null
+    run_suite "Academy units" pytest academy_units
     echo
     echo "== Starting the disposable test copy of the range ($ISO_PROJECT)"
     if iso up -d --wait --wait-timeout 420; then
-      run_suite "End-to-end labs, business workflows, isolation and branding" iso --profile test run --rm tests python -m pytest -q -p no:cacheprovider /srv/tests/e2e "$@"
+      run_suite "End-to-end labs, business workflows, isolation and branding" pytest \
+        iso --profile test run --rm -T tests python -m pytest -q -p no:cacheprovider /srv/tests/e2e "$@"
+      run_suite "Self-test (the core loop main.py --self-test plays)" selftest \
+        iso --profile test run --rm -T --no-deps tests python /srv/tests/selftest.py
     else
       echo "The test copy of the range did not become healthy." >&2
       iso ps >&2 || true
-      status=1
-      results["Start the test copy"]="FAILED"
+      record "Start the test copy" 0 1 0
     fi
     echo
     echo "== Summary"
-    for name in "${!results[@]}"; do printf '  %-8s %s\n' "${results[$name]}" "$name"; done | sort -k2
-    if [ $status -eq 0 ]; then echo "ALL TEST SUITES PASSED"; else echo "SOME TESTS FAILED" >&2; fi
+    for name in "${order[@]}"; do echo "  ${results[$name]}"; done
+    echo "TOTAL: ${total_passed} passed, ${total_failed} failed, ${total_skipped} skipped"
+    if [ $status -eq 0 ]; then echo "ALL TEST SUITES PASSED"; else echo "SOME TESTS FAILED OR DID NOT RUN" >&2; fi
     exit $status
     ;;
   help|-h|--help)

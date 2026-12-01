@@ -93,7 +93,9 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 |---|---|---|
 | End-to-end lab regression (22 labs × benign, exploit vulnerable, exploit secure, reset) | 88 | tests/e2e/test_labs.py (88 passed) |
 | Shop units (node:test) | 27 | services/shop/test/*.test.js (27 passed) |
-| Academy units (pytest) | 141 (140 passed, 1 skipped) | services/academy/tests/test_academy.py |
-| Launcher address switch (unittest, host) | 12 | tests/launcher/test_launcher_address.py (12 passed) |
+| Academy units (pytest) | 141 | services/academy/tests/test_academy.py (141 passed, 0 skipped) |
+| Launcher: address switch and test counting (unittest, host) | 25 | tests/launcher/*.py (25 passed) |
+| Self-test steps (tests/selftest.py, in the test copy) | 6 | ./nexamart2 test (6 passed) |
+| Whole `./nexamart2 test` run | 327 | TOTAL: 327 passed, 0 failed, 0 skipped |
 | Validator units (pytest) | 8 | services/validator/tests/test_validator.py (8 passed) |
 | All end-to-end tests (labs, business workflows, isolation, branding, manifests) | 119 | tests/e2e (119 passed in the full `./nexamart2 test` run) |

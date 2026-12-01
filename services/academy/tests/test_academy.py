@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import re
 import shutil
 import sys
@@ -23,7 +24,9 @@ from nexamart2_academy.clients import PREVIEW_FACTS, PreviewClient, ServiceError
 from nexamart2_academy.codeview import extract_region, highlight, render_region, source_path  # noqa: E402
 from nexamart2_academy.views import mail_body_html  # noqa: E402
 
-TEMPLATES = APP_DIR.parent.parent / "templates"
+# The harness's shared templates: beside the labs on the host; ./nexamart2 test streams a copy into the offline
+# test container and names it in NEXAMART2_TEMPLATES_DIR.
+TEMPLATES = Path(os.environ.get("NEXAMART2_TEMPLATES_DIR") or APP_DIR.parent.parent / "templates")
 SHOP = "http://127.0.0.1:8680"
 
 

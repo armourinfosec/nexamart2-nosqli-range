@@ -68,3 +68,7 @@ recreates its database.
 untouched. If it fails to start, look for leftover test containers (`docker compose -p nexamart2-nosqli-test ps`)
 and remove that project with `docker compose -p nexamart2-nosqli-test down -v`. Timing assertions in BLIND-02
 measure a baseline first; on a very slow host, rerun the suite.
+
+The run ends with `TOTAL: N passed, N failed, N skipped` and fails if any test failed **or was skipped**. The
+academy's shared-layout test needs the harness's `templates/` folder (two levels above `app/`). If the launcher
+prints `Shared templates not found`, point `NEXAMART2_TEMPLATES_DIR` at that folder.

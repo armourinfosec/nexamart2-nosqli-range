@@ -100,7 +100,7 @@ NexaMart2 sends to the addresses above (sign-in codes, reset links) appears on t
 | `./nexamart2 down` | Stop and remove containers, networks, volumes and the range's images; `.env` is kept |
 | `./nexamart2 status` | `docker compose ps` and the URLs, read from the running gateway |
 | `./nexamart2 logs [service]` | Follow the logs of every service or of one: `gateway`, `shop`, `shop-secure`, `academy`, `validator`, `mongo`, `redis-search`, `redis-drops`, `docstore` |
-| `./nexamart2 test [pytest args]` | Run every test suite in a separate, throwaway copy of the range (project `nexamart2-nosqli-test`, subnets `172.30.66–69.0/24`, random loopback ports), removed afterwards |
+| `./nexamart2 test [pytest args]` | Run every test suite in a separate, throwaway copy of the range (project `nexamart2-nosqli-test`, subnets `172.30.66–69.0/24`, random loopback ports), removed afterwards. Ends with `TOTAL: N passed, N failed, N skipped`; a failed or skipped test fails the run |
 | `./nexamart2 reset [<LAB-ID>]` | Restore one lab (for example `./nexamart2 reset OPR-01`) or, without an id, every lab and the live store. Academy progress is kept. The range must be running |
 
 The academy offers the same resets: **Reset lab** on each lab page and **Reset all labs** on the Progress page. **Reset all progress** on the Progress page clears your hints, solutions viewed and solved
