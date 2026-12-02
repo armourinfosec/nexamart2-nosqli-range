@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The solve notification in a real browser: NexaMart2's "Solve messages On | Off" pill shows on the app's first
-launch only (templates/solve-notification.md, "What the learner sees"), and a later tab without the pill still
-shows the toast and the banner when a lab is solved. Standard library only.
+launch only and until the learner picks On or Off in it (templates/solve-notification.md, "What the learner
+sees"): the pick sets the switch and the pill goes for good. A tab without the pill still shows the toast and the
+banner when a lab is solved. Standard library only.
 
 It drives this machine's headless Chromium over the DevTools protocol, with a new profile and a fresh browser
 context per test, against the DISPOSABLE test copy that ./nexamart2 test starts (NEXAMART2_TEST_PROJECT, for
@@ -72,6 +73,11 @@ def reset_lab() -> dict:
             return state
         time.sleep(1)
     raise AssertionError(f"{LAB} did not become ready after the reset")
+
+
+def in_app(app: str) -> bool:
+    with urllib.request.urlopen(app + "/__solve/settings", timeout=10) as r:
+        return json.load(r)["in_app"]
 
 
 def set_in_app(app: str, value: bool) -> None:
@@ -292,6 +298,21 @@ class Tab:
     def state(self) -> dict | None:
         return self.js(STATE_JS)
 
+    def click_pill(self, label: str) -> None:
+        """A real mouse click (DevTools Input events) in the middle of the pill's On or Off button."""
+        rect = self.js("""(() => {
+          const root = document.querySelector('solve-notify').shadowRoot;
+          const b = [...root.querySelectorAll('.pill .pill-btn')].find(x => x.textContent === %s);
+          if (!b) return null;
+          const r = b.getBoundingClientRect();
+          return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+        })()""" % json.dumps(label))
+        assert rect, f"no {label} button in the pill"
+        for kind in ("mouseMoved", "mousePressed", "mouseReleased"):
+            self.dt.call("Input.dispatchMouseEvent", {"type": kind, "x": rect["x"], "y": rect["y"], "button": "left",
+                                                      "buttons": 1 if kind == "mousePressed" else 0,
+                                                      "clickCount": 0 if kind == "mouseMoved" else 1}, self.session)
+
 
 # ---------------------------------------------------------------------- the tests
 @unittest.skipUnless(PROJECT, "set NEXAMART2_TEST_PROJECT to the disposable copy ./nexamart2 test starts")
@@ -356,6 +377,45 @@ class AppPillFirstLaunchOnly(unittest.TestCase):
             self.no_pill(state, "later tab after the solve")
             self.assertTrue(validator("GET", f"/v1/labs/{LAB}")["solved"])
         finally:
+            reset_lab()
+
+    def test_3_picking_off_in_the_pill_sets_the_switch_and_the_pill_goes_for_good(self):
+        set_in_app(self.app, True)
+        try:
+            tab = self.dt.tab(self.dt.fresh_context())
+            self.has_pill(tab.open(self.app + "/"), "first launch")
+            wait_for(lambda: (tab.state() or {}).get("pill") == ["On=true", "Off=false"], 10, "the pill to show On")
+            tab.click_pill("Off")
+            wait_for(lambda: in_app(self.app) is False, 5, "GET /__solve/settings to answer in_app false")
+            state = wait_for(lambda: (lambda s: s if s and not s["hasPill"] else None)(tab.state()), 5,
+                             "the pill to go after the pick")
+            self.assertEqual((state["launched"], state["first"]), ("1", None), "the tab's first-launch mark is cleared")
+            self.no_pill(tab.reload(), "a reload of that tab")
+            self.no_pill(tab.open(self.app + "/products"), "another page of that tab")
+            self.assertIs(in_app(self.app), False, "the pick stands")
+        finally:
+            set_in_app(self.app, True)
+
+    def test_4_picking_on_in_the_pill_removes_it_and_a_solve_still_shows_the_toast_and_the_banner(self):
+        set_in_app(self.app, False)                   # so that the click is what turns it On
+        facts = reset_lab()["facts"]
+        try:
+            tab = self.dt.tab(self.dt.fresh_context())
+            self.has_pill(tab.open(self.app + "/"), "first launch")
+            wait_for(lambda: (tab.state() or {}).get("pill") == ["On=false", "Off=true"], 10, "the pill to show Off")
+            tab.click_pill("On")
+            wait_for(lambda: in_app(self.app) is True, 5, "GET /__solve/settings to answer in_app true")
+            wait_for(lambda: (lambda s: s if s and not s["hasPill"] else None)(tab.state()), 5, "the pill to go")
+            self.no_pill(tab.reload(), "a reload of that tab")
+
+            solve_outside_the_browser(self.app, self.academy, facts["target_order"])
+            state = wait_for(lambda: (lambda s: s if s and s["toasts"] and s["banner"] else None)(tab.state()), 15,
+                             "the toast and the banner after the pill went")
+            self.assertIn(f"Lab solved: {LAB_TITLE}", state["toasts"][-1])
+            self.assertIn("Congratulations, you solved the lab!", state["banner"])
+            self.no_pill(state, "after the solve")
+        finally:
+            set_in_app(self.app, True)
             reset_lab()
 
 

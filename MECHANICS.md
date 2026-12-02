@@ -44,7 +44,7 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 | Open solve streams | 20 per client address at the gateway (both ports together), 32 per academy process | services/gateway/nginx.conf, nexamart2_academy/solve.py |
 | Solve-notification files | `Cache-Control: max-age=3600` | nexamart2_academy/solve.py |
 | Solve messages inside NexaMart2 | On by default; kept in `nm2_training.meta`, survives stop, up and resets | nexamart2_validator/state.py |
-| NexaMart2's "Solve messages" pill | first launch only: every page of the first tab that opens the app in a browser (`localStorage` `solve-notify:launched`, `sessionStorage` `solve-notify:first-launch`) | nexamart2_academy/solve_notification/notify.js (shared, unchanged) |
+| NexaMart2's "Solve messages" pill | first launch only: every page of the first tab that opens the app in a browser (`localStorage` `solve-notify:launched`, `sessionStorage` `solve-notify:first-launch`), until On or Off is picked in it; the pick clears the tab's mark, so it does not come back | nexamart2_academy/solve_notification/notify.js (shared, unchanged) |
 | Self-healing | instances in error or stuck preparing > 120 s are re-provisioned every 30 s | nexamart2_validator/provision.py (`heal`) |
 | Gift-card balance checks (patched build) | 10 per minute per session | services/shop/src/features/cart.js |
 | Till PIN lockout | 5 wrong PINs lock for 15 min | services/shop/src/features/pos.js |
@@ -102,8 +102,8 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 | Academy units (pytest) | 150 | services/academy/tests/test_academy.py (150 passed, 0 skipped) |
 | Launcher: address switch and test counting (unittest, host) | 25 | tests/launcher/*.py (25 passed) |
 | Self-test steps (tests/selftest.py, in the test copy) | 6 | ./nexamart2 test (6 passed) |
-| Solve pill on the first launch only (host Chromium, test copy) | 2 | tests/host/test_solve_pill_browser.py (2 passed) |
+| Solve pill on the first launch only, gone once picked (host Chromium, test copy) | 4 | tests/host/test_solve_pill_browser.py (4 passed) |
 | Solve switch survives restarts, stop/up and reset (host, test copy) | 4 | tests/host/test_solve_switch_restarts.py (4 passed) |
-| Whole `./nexamart2 test` run | 354 | TOTAL: 354 passed, 0 failed, 0 skipped |
+| Whole `./nexamart2 test` run | 356 | TOTAL: 356 passed, 0 failed, 0 skipped |
 | Validator units (pytest) | 10 | services/validator/tests/test_validator.py (10 passed) |
 | All end-to-end tests (labs, business workflows, isolation, branding, manifests, solve notification) | 129 | tests/e2e (129 passed in the full `./nexamart2 test` run) |

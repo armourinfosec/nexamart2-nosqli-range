@@ -289,7 +289,7 @@ case "$cmd" in
         iso --profile test run --rm -T tests python -m pytest -q -p no:cacheprovider /srv/tests/e2e "$@"
       run_suite "Self-test (the core loop main.py --self-test plays)" selftest \
         iso --profile test run --rm -T --no-deps tests python /srv/tests/selftest.py
-      run_suite "Solve pill on the first launch only (host Chromium, test copy)" unittest \
+      run_suite "Solve pill on the first launch only, gone once picked (host Chromium, test copy)" unittest \
         env NEXAMART2_TEST_PROJECT="$ISO_PROJECT" python3 tests/host/test_solve_pill_browser.py
       # Last: it restarts, stops and starts services of the test copy (never of the running range).
       run_suite "Solve switch survives restarts, stop/up and reset (test copy)" unittest \
