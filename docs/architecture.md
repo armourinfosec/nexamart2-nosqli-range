@@ -228,7 +228,8 @@ outside its CSRF and session handling; the gateway proxies NexaMart2's `/__solve
 download. The validator's MongoDB is the one source of truth: while a stream is open, one reader per academy
 process reads it every 0.5 s and wakes that process's streams, so a solve recorded by any validator process or a
 change of the switch reaches every open page within about a second. A browser shares one stream per origin
-across its tabs (`notify-worker.js`); the gateway allows 20 open streams per client address and an academy
+across its tabs (`notify-worker.js`), and NexaMart2 shows the switch's pill only in the first tab that opens it in
+a browser (the academy's switch is always there); the gateway allows 20 open streams per client address and an academy
 process 32, which leaves gunicorn threads for pages. NexaMart2's code, routes and Content-Security-Policy are
 unchanged; the script, worker and stylesheet are same-origin files its policy already allows. The validator and
 the tests' direct checks reach the shops by their internal names, never through the gateway.

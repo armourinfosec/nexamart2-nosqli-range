@@ -48,6 +48,8 @@ def in_app(timeout: float = 180.0) -> bool:
                 assert isinstance(value, bool)
                 return value
         except (urllib.error.URLError, OSError, AssertionError, ValueError, KeyError) as exc:
+            if isinstance(exc, urllib.error.HTTPError):
+                exc.close()
             last = repr(exc)
             time.sleep(2)
     raise AssertionError(f"/__solve/settings did not answer: {last}")

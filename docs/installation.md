@@ -17,8 +17,9 @@ trusted, isolated lab network, see **Reaching the range from another machine** b
 | Host tools | A POSIX shell with `bash`, `curl`, `od` and `ip` (to check an address given to `up`) for the launcher. `ss` is used, if present, to detect busy ports. |
 | Free ports | `127.0.0.1:8680` (NexaMart2) and `127.0.0.1:8690` (academy), or the same ports on the address you give `up`. |
 
-Python 3 (standard library only) is needed on the host for `./nexamart2 test`, which checks the compose file and
-the launcher there; every other suite runs in containers.
+Python 3 (standard library only) and Chromium (or Google Chrome; `NEXAMART2_CHROMIUM` names another path) are
+needed on the host for `./nexamart2 test`, which checks the compose file and the launcher there and opens
+NexaMart2 in a headless browser for the solve-notification pill; every other suite runs in containers.
 
 ## First start
 

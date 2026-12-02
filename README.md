@@ -90,10 +90,12 @@ Without a launch ticket, NexaMart2 serves the **live store**, a separate databas
 When a lab is solved you hear about it at once. The academy always shows a toast ("✓ Lab solved: …"), a
 congratulations banner on that lab's page, a "✓ Solved – " tab title while it is in the background and, if you
 allowed **Desktop alerts** (on `127.0.0.1` only), a desktop notification. Inside NexaMart2 the same toast and a
-banner at the top of the page appear too, behind a **Solve messages On | Off** switch that starts On: flip it from
-the pill at the bottom left of every NexaMart2 page, or from **Solve message in NexaMart2** on a lab page or the
-Progress page. The switch is kept with the validator's state: it survives `stop`, `up` and every reset, and
-`./nexamart2 down` puts it back to On. This only announces a solve; how a solve is decided does not change.
+banner at the top of the page appear too, behind a **Solve messages On | Off** switch that starts On. On
+NexaMart2's first launch in your browser, a small pill at the bottom left shows the switch on every page of that
+tab, so you can choose On or Off right at the start; after that NexaMart2 shows no pill, and the switch is
+**Solve message in NexaMart2** on a lab page or the Progress page. (If the browser blocks site storage, the pill
+shows on every launch.) The switch is kept with the validator's state: it survives `stop`, `up` and every reset,
+and `./nexamart2 down` puts it back to On. This only announces a solve; how a solve is decided does not change.
 
 ## Commands
 
@@ -195,6 +197,11 @@ build fails, leaves the lab unsolved and leaks no target record; and a reset giv
 secrets while keeping progress. Blind labs extract their secrets end to end (character-class bisection, and
 timing for BLIND-02).
 
+The solve-pill suite opens NexaMart2 in this machine's headless Chromium (or Google Chrome; set
+`NEXAMART2_CHROMIUM` to use another path) with a fresh profile, against the throwaway copy: the pill shows on
+every page of the first tab that opens the app and in no tab opened after it, where a solve still shows the toast
+and the banner.
+
 Every test in the repository runs, and the run ends with one count across all suites. A skipped test makes the run
 fail just like a failed one, so "ALL TEST SUITES PASSED" means everything ran. The academy units compare the
 dashboard's stylesheet, theme script and logos with the harness's shared `templates/` folder (beside the labs, or
@@ -211,8 +218,9 @@ Last full run (`./nexamart2 test`, ALL TEST SUITES PASSED):
 | Academy units (pytest, offline) | 150 passed |
 | End-to-end: 22 labs × 4 checks, business workflows, isolation, branding, manifests, solve notification | 129 passed (88 of them lab checks) |
 | Self-test (`tests/selftest.py`: move, act, hud, secure, reset, isolation) | 6 passed |
+| Solve pill on the first launch only (`tests/host/test_solve_pill_browser.py`, host Chromium, test copy) | 2 passed |
 | Solve switch survives restarts, stop/up and reset (`tests/host/test_solve_switch_restarts.py`, test copy) | 4 passed |
-| **TOTAL** | **352 passed, 0 failed, 0 skipped** |
+| **TOTAL** | **354 passed, 0 failed, 0 skipped** |
 
 ## Scope and limitations
 

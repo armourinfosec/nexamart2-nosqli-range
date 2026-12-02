@@ -182,6 +182,12 @@
    "source": "nexamart2_validator/state.py solve_settings"
   },
   {
+   "name": "NexaMart2 solve-messages pill shown",
+   "group": "controls",
+   "value": "first launch only (every page of the first tab that opens the app in a browser)",
+   "source": "nexamart2_academy/solve_notification/notify.js isFirstLaunch (shared file, unchanged)"
+  },
+  {
    "name": "gift card balance checks per minute (patched build)",
    "group": "limits",
    "value": 10,
@@ -343,6 +349,12 @@
    "source": "tests/selftest.py in ./nexamart2 test (6 passed)"
   },
   {
+   "name": "solve pill browser tests",
+   "group": "tests",
+   "value": 2,
+   "source": "tests/host/test_solve_pill_browser.py in ./nexamart2 test (2 passed)"
+  },
+  {
    "name": "solve switch restart tests",
    "group": "tests",
    "value": 4,
@@ -351,8 +363,8 @@
   {
    "name": "whole test run",
    "group": "tests",
-   "value": 352,
-   "source": "./nexamart2 test: TOTAL: 352 passed, 0 failed, 0 skipped"
+   "value": 354,
+   "source": "./nexamart2 test: TOTAL: 354 passed, 0 failed, 0 skipped"
   },
   {
    "name": "validator unit tests",

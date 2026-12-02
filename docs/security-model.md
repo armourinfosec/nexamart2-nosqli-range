@@ -88,8 +88,9 @@ The README, the launcher's output, the academy's warning bar and the containers'
 `org.nexamart2.purpose=intentionally-vulnerable-training` all identify the range as a training environment.
 NexaMart2 itself plays a real shop, so it shows no training wording, hints, lab names or Armour Infosec branding.
 The branding suite checks this in both builds. The one exception is the solve notification: the gateway adds a
-same-origin script to NexaMart2's HTML pages that shows a small "Solve messages On | Off" pill and, when a lab is
-solved, a toast and a banner. NexaMart2's own code and Content-Security-Policy are unchanged.
+same-origin script to NexaMart2's HTML pages that shows a small "Solve messages On | Off" pill on the app's first
+launch in a browser only and, when a lab is solved, a toast and a banner. NexaMart2's own code and
+Content-Security-Policy are unchanged.
 
 ## Known limits
 
