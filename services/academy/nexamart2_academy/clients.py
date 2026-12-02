@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -70,6 +71,13 @@ class ValidatorClient:
     # ---------------------------------------------------------------- labs
     def labs(self) -> dict:
         return self._call("GET", "/v1/labs")
+
+    # ---------------------------------------------------------------- solve notification (announcing only)
+    def solve_feed(self, seconds: int = 600) -> dict:
+        return self._call("GET", f"/v1/solve?seconds={int(seconds)}", timeout=5)
+
+    def set_solve_settings(self, in_app: bool) -> dict:
+        return self._call("POST", "/v1/solve/settings", {"in_app": bool(in_app)}, timeout=5)
 
     def lab(self, lab_id: str) -> dict:
         return self._call("GET", f"/v1/labs/{_quote(lab_id)}")
@@ -145,6 +153,8 @@ class PreviewClient:
         self.max_query_ms = max_query_ms
         self._progress: dict[str, dict] = {}
         self._lock = threading.Lock()
+        self._in_app = True
+        self._solves: dict[str, dict] = {}   # like the validator's lab_state: each lab's current solve only
 
     @staticmethod
     def _state(lab_id: str) -> dict:
@@ -166,6 +176,8 @@ class PreviewClient:
         return {"url": f"{self.shop_public_url}/session/start?ticket=preview", "start": "/"}
 
     def reset(self, lab_id: str) -> dict:
+        with self._lock:
+            self._solves.pop(lab_id, None)
         return {"ok": True, "generation": 1}
 
     def reset_all(self) -> dict:
@@ -193,6 +205,7 @@ class PreviewClient:
     def clear_progress(self) -> dict:
         with self._lock:
             self._progress.clear()
+            self._solves.clear()
         return {"ok": True}
 
     def activity(self, lab_id: str | None = None) -> dict:
@@ -204,3 +217,23 @@ class PreviewClient:
     def environment(self) -> dict:
         return {"engines": {k: dict(v) for k, v in PREVIEW_ENGINES.items()}, "running": None,
                 "maxQueryMs": self.max_query_ms}
+
+    def solve_feed(self, seconds: int = 600) -> dict:
+        since = time.time() - seconds
+        with self._lock:
+            recent = sorted((s for s in self._solves.values() if s["at"] >= since), key=lambda s: s["at"])
+            return {"in_app": self._in_app, "solves": [{k: v for k, v in s.items() if k != "at"} for s in recent]}
+
+    def set_solve_settings(self, in_app: bool) -> dict:
+        with self._lock:
+            self._in_app = bool(in_app)
+            return {"in_app": self._in_app}
+
+    def record_solve(self, lab_id: str, generation: int = 1, at: float | None = None) -> dict:
+        """Preview only: what the validator's lab_state holds after a solve (tests and previews use it)."""
+        at = time.time() if at is None else at
+        solve = {"lab": lab_id, "generation": generation,
+                 "solvedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at)), "at": at}
+        with self._lock:
+            self._solves[lab_id] = solve
+        return solve

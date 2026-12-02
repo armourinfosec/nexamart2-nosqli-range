@@ -5,7 +5,9 @@ progress      the learner's progress (started, hints revealed, solution viewed, 
 activity      capped feed shown on lab pages and the Progress page
 observations  capped log of what the shops reported (no request input text is ever stored)
 tickets       launch-ticket nonces (TTL)
-meta          the running lab and other single values
+meta          the running lab and other single values, including the solve notification's in-app switch
+              (`solve_notification`): it lives in this database, so it survives stop, up and every reset and
+              `./nexamart2 down` (which removes the volume) returns it to On
 """
 from __future__ import annotations
 
@@ -109,6 +111,25 @@ class State:
     def recent_activity(self, lab: str | None = None, limit: int = 30) -> list[dict]:
         q = {"lab": lab} if lab else {}
         return list(self.db.activity.find(q, {"_id": 0}).sort("$natural", -1).limit(limit))
+
+    # ------------------------------------------------------------------ solve notification (announcing only)
+    def solve_settings(self) -> dict:
+        doc = self.db.meta.find_one({"_id": "solve_notification"}) or {}
+        return {"in_app": doc.get("in_app") is not False}
+
+    def set_solve_settings(self, in_app: bool) -> None:
+        self.db.meta.update_one({"_id": "solve_notification"}, {"$set": {"in_app": bool(in_app), "at": now()}},
+                                upsert=True)
+
+    def recent_solves(self, seconds: int) -> list[dict]:
+        """Each lab's solve of the last `seconds`, oldest first, read from lab_state as mark_solved left it.
+
+        lab_state holds one document per lab and only its current generation, so this is each lab's latest solve,
+        a reset (or clearing progress) drops it, and `at` is the stored solvedAt: the same in every replay."""
+        since = now() - timedelta(seconds=seconds)
+        rows = self.db.lab_state.find({"solved": True, "solvedAt": {"$gte": since}},
+                                      {"generation": 1, "solvedAt": 1}).sort("solvedAt", 1)
+        return [{"lab": r["_id"], "generation": r.get("generation"), "at": r["solvedAt"]} for r in rows]
 
     def observation(self, doc: dict) -> None:
         self.db.observations.insert_one({**doc, "at": now()})

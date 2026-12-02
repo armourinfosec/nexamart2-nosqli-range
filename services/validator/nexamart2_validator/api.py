@@ -1,6 +1,7 @@
 """The validator's internal HTTP API (PLAN.md §2.5). Reachable only on the core network; never proxied.
 
-academy  -> X-Academy-Token : lab list and details, launch, reset, progress, activity, mailbox, environment
+academy  -> X-Academy-Token : lab list and details, launch, reset, progress, activity, mailbox, environment,
+                              solve notification feed and its in-app switch
 shops    -> X-Observer-Token: ticket redemption, connection details, observations
 """
 from __future__ import annotations
@@ -190,6 +191,30 @@ def create_app(prov: Provisioner | None = None, settings=SETTINGS) -> Flask:
         except Exception as e:  # noqa: BLE001
             env["couchdb"] = {"ok": False, "error": type(e).__name__}
         return jsonify(engines=env, running=_clean(p.state.running()), maxQueryMs=settings.max_query_ms)
+
+    # ------------------------------------------------------------------ solve notification (announcing only)
+    # How a solve is decided does not change: these read the solved state mark_solved already writes (each lab's
+    # current generation in lab_state) and keep the range-wide in-app switch. The academy serves them as /__solve/.
+    @app.get("/v1/solve")
+    def solve_feed():
+        academy()
+        try:
+            seconds = min(max(int(request.args.get("seconds", "600")), 0), 3600)
+        except ValueError:
+            abort(400)
+        solves = [{"lab": s["lab"], "generation": int(s.get("generation") or 0),
+                   "solvedAt": s["at"].strftime("%Y-%m-%dT%H:%M:%SZ")}
+                  for s in P().state.recent_solves(seconds) if s.get("lab") in LABS and isinstance(s.get("at"), datetime)]
+        return jsonify(**P().state.solve_settings(), solves=solves)
+
+    @app.post("/v1/solve/settings")
+    def solve_settings():
+        academy()
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or not isinstance(body.get("in_app"), bool):
+            return jsonify(error="in_app must be true or false"), 400
+        P().state.set_solve_settings(body["in_app"])
+        return jsonify(P().state.solve_settings())
 
     # ------------------------------------------------------------------ shops
     def connection_for(st: dict) -> dict:

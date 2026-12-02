@@ -113,7 +113,9 @@ services:
   # ------------------------------------------------------------------ training dashboard
   academy:
     <<: *python
-    command: ["gunicorn", "--workers", "1", "--threads", "8", "--timeout", "60", "--bind", "0.0.0.0:8100", "nexamart2_academy.wsgi:app"]
+    # Each open solve-notification stream (/__solve/events, one per academy or NexaMart2 tab) holds a thread.
+    command: ["gunicorn", "--workers", "1", "--threads", "48", "--timeout", "60", "--graceful-timeout", "5",
+              "--bind", "0.0.0.0:8100", "nexamart2_academy.wsgi:app"]
     working_dir: /srv/academy
     environment:
       <<: [*tokens, *limits]
@@ -123,7 +125,7 @@ services:
       NEXAMART2_DOCS_DIR: /srv/docs
       NEXAMART2_CODE_DIR: /srv/code
     networks: [front, core]
-    pids_limit: 64
+    pids_limit: 128
     cpus: 0.5
     mem_limit: 192m
     memswap_limit: 192m

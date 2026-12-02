@@ -10,7 +10,7 @@ launched, observed, validated and reset, and how labs are configured.
 
 | Service | Image (base) | Stack | Role | Networks |
 |---|---|---|---|---|
-| `gateway` | `nexamart2-nosqli-range/gateway:1.0` (`nginx:1.27.5-alpine`, config baked in) | nginx | The only published service. `:8080` proxies to `shop` or `shop-secure` by the `nexamart2_build` cookie; `:8090` proxies to the academy. Returns 404 for `/internal/` on both. | `edge`, `front` |
+| `gateway` | `nexamart2-nosqli-range/gateway:1.0` (`nginx:1.27.5-alpine`, config baked in) | nginx | The only published service. `:8080` proxies to `shop` or `shop-secure` by the `nexamart2_build` cookie and adds the solve-notification script before `</body>` of HTML pages (not HTML sent as a download); `:8090` proxies to the academy. `/__solve/` on both goes to the academy, unbuffered, with at most 20 open event streams per client address. Returns 404 for `/internal/` on both. | `edge`, `front` |
 | `shop` | `nexamart2-nosqli-range/shop:1.0` (`node:24.22.3-bookworm-slim`) | Node.js 24, Express 5.3.0, Nunjucks 3.2.4, `mongodb` 7.9.1, `redis` 6.4.0, ajv 8.20.0, helmet 8.3.0 | NexaMart2, **vulnerable build** (`NEXAMART2_BUILD=vulnerable`). App on `:3000`, internal control API on `:3100`. | `front`, `core`, `data` |
 | `shop-secure` | same image | same | NexaMart2, **secure build** (`NEXAMART2_BUILD=secure`). Never loads `src/vulnerable/`. | `front`, `core`, `data` |
 | `academy` | `nexamart2-nosqli-range/python:1.0` (`python:3.12.16-slim`) | Flask 3.1.3, gunicorn 27.0.1, PyYAML, Markdown | Training dashboard on `:8100`: catalogue, lab pages, hints, walkthroughs, code view, progress, accounts, mailbox, environment, docs. No database access: everything goes through the validator. | `front`, `core` |
@@ -130,6 +130,7 @@ meantime the validator answers 410, the shop clears the binding and the visitor 
 | academy → validator | `POST /v1/labs/<id>/launch`, `POST /v1/labs/<id>/reset`, `POST /v1/reset-all`, `POST /v1/stop` | same | Tickets, reset, reset everything, stop the running lab |
 | academy → validator | `POST /v1/labs/<id>/progress`, `GET /v1/progress`, `DELETE /v1/progress`, `GET /v1/activity`, `GET /v1/labs/<id>/observations` | same | Started / hint / solution events, progress, activity feed, observations |
 | academy → validator | `GET /v1/mailbox?lab=`, `GET /v1/environment` | same | Mail sent to learner-owned addresses only; engine versions and health |
+| academy → validator | `GET /v1/solve?seconds=600`, `POST /v1/solve/settings` | same | Solve notification: the in-app switch and each lab's solve of the last 10 minutes, read from `lab_state` (current generation only, so a reset drops it); set the switch |
 | shop → validator | `POST /v1/tickets/redeem`, `GET /v1/labs/<id>/connection?generation=` | `X-Observer-Token` | Ticket redemption; reconnecting after a restart or eviction |
 | shop → validator | `POST /v1/observations` | same | What the shop actually did (below) |
 | validator → shop `:3100` | `POST /internal/labs/<id>/invalidate`, `GET /internal/selfcheck` | `X-Shop-Control-Token` | Drop pooled clients after a reset; self-report (build, uid, read-only root, vulnerable modules loaded, egress probes) |
@@ -215,7 +216,22 @@ view shows both regions.
 | `activity` | Capped (5 MB) feed for the lab pages and the Progress page |
 | `observations` | Capped (10 MB) log of what the shops reported |
 | `tickets` | Launch-ticket nonces (TTL index) |
-| `meta` | The lab currently running |
+| `meta` | The lab currently running, and the solve notification's in-app switch (`solve_notification`, starts On; removed with the volume by `./nexamart2 down`) |
+
+## Solve notification
+
+`templates/solve-notification.md` describes it for every lab. Here: the validator records a solve when the shop
+reports what it did, so a solve is known with no academy page open and no timer is needed. The academy serves
+`/__solve/` (the shared `notify.js`, `notify-worker.js` and `notify.css`, `settings` and the `events` stream),
+outside its CSRF and session handling; the gateway proxies NexaMart2's `/__solve/` to it and adds
+`<script src="/__solve/notify.js" data-surface="app" defer>` before `</body>` of every HTML page that is not a
+download. The validator's MongoDB is the one source of truth: while a stream is open, one reader per academy
+process reads it every 0.5 s and wakes that process's streams, so a solve recorded by any validator process or a
+change of the switch reaches every open page within about a second. A browser shares one stream per origin
+across its tabs (`notify-worker.js`); the gateway allows 20 open streams per client address and an academy
+process 32, which leaves gunicorn threads for pages. NexaMart2's code, routes and Content-Security-Policy are
+unchanged; the script, worker and stylesheet are same-origin files its policy already allows. The validator and
+the tests' direct checks reach the shops by their internal names, never through the gateway.
 
 ## Reset
 

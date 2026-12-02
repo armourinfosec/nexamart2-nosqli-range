@@ -362,3 +362,7 @@ pre.mail-body a { color: var(--accent); }
   .env { flex-wrap: nowrap; white-space: nowrap; gap: 6px; font-size: 12px; }
   .env .pill { padding: 4px 8px; }
 }
+/* Solve notification (templates/academy-layout.md): the In-app On | Off switch. */
+.solve-switch { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.solve-switch .btn { padding: 4px 12px; }
+.solve-switch .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }

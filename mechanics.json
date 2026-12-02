@@ -140,6 +140,48 @@
    "source": "services/gateway/nginx.conf"
   },
   {
+   "name": "solve notification replay window",
+   "group": "safety",
+   "value": "600 s, each lab's latest solve, current generation only",
+   "source": "nexamart2_academy/solve.py REPLAY_SECONDS; nexamart2_validator/state.py recent_solves"
+  },
+  {
+   "name": "solve notification stream poll",
+   "group": "safety",
+   "value": "0.5 s, one reader per academy process",
+   "source": "nexamart2_academy/solve.py POLL_SECONDS"
+  },
+  {
+   "name": "solve notification keepalive",
+   "group": "safety",
+   "value": "15 s",
+   "source": "nexamart2_academy/solve.py KEEPALIVE_SECONDS"
+  },
+  {
+   "name": "open solve streams per client at the gateway",
+   "group": "safety",
+   "value": 20,
+   "source": "services/gateway/nginx.conf limit_conn solve_streams"
+  },
+  {
+   "name": "open solve streams per academy process",
+   "group": "safety",
+   "value": 32,
+   "source": "nexamart2_academy/solve.py STREAM_LIMIT"
+  },
+  {
+   "name": "solve-notification files cache",
+   "group": "safety",
+   "value": "max-age=3600",
+   "source": "nexamart2_academy/solve.py FILES_CACHE"
+  },
+  {
+   "name": "solve messages in NexaMart2 by default",
+   "group": "controls",
+   "value": "On",
+   "source": "nexamart2_validator/state.py solve_settings"
+  },
+  {
    "name": "gift card balance checks per minute (patched build)",
    "group": "limits",
    "value": 10,
@@ -285,8 +327,8 @@
   {
    "name": "academy unit tests",
    "group": "tests",
-   "value": 141,
-   "source": "services/academy/tests/test_academy.py (141 passed, 0 skipped)"
+   "value": 150,
+   "source": "services/academy/tests/test_academy.py (150 passed, 0 skipped)"
   },
   {
    "name": "launcher tests",
@@ -301,22 +343,28 @@
    "source": "tests/selftest.py in ./nexamart2 test (6 passed)"
   },
   {
+   "name": "solve switch restart tests",
+   "group": "tests",
+   "value": 4,
+   "source": "tests/host/test_solve_switch_restarts.py in ./nexamart2 test (4 passed)"
+  },
+  {
    "name": "whole test run",
    "group": "tests",
-   "value": 327,
-   "source": "./nexamart2 test: TOTAL: 327 passed, 0 failed, 0 skipped"
+   "value": 352,
+   "source": "./nexamart2 test: TOTAL: 352 passed, 0 failed, 0 skipped"
   },
   {
    "name": "validator unit tests",
    "group": "tests",
-   "value": 8,
-   "source": "services/validator/tests/test_validator.py (8 passed)"
+   "value": 10,
+   "source": "services/validator/tests/test_validator.py (10 passed)"
   },
   {
    "name": "all end-to-end tests",
    "group": "tests",
-   "value": 119,
-   "source": "tests/e2e (119 passed in the full ./nexamart2 test run)"
+   "value": 129,
+   "source": "tests/e2e (129 passed in the full ./nexamart2 test run)"
   }
  ]
 }

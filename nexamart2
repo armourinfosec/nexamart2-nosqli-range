@@ -181,11 +181,12 @@ run_offline() {  # run_offline <image> <command...>: a unit suite with no networ
 }
 
 # The harness's shared dashboard layout and logos (templates/ beside the labs). The academy units compare the
-# dashboard's academy.css, theme.js and logos with them byte for byte. They are streamed into the offline test
+# dashboard's academy.css, theme.js, logos and solve-notification files with them byte for byte. They are streamed into the offline test
 # container as a tar on stdin (read-only copy in its tmpfs), so nothing from the host is mounted.
 TEMPLATES_DIR="${NEXAMART2_TEMPLATES_DIR:-$(cd ../.. && pwd)/templates}"
 TEMPLATE_FILES=(academy-layout/academy.css academy-layout/theme.js brand/armour-infosec-on-dark-320.png
-                brand/armour-infosec-shield-32.png brand/armour-infosec-shield-192.png)
+                brand/armour-infosec-shield-32.png brand/armour-infosec-shield-192.png
+                solve-notification/notify.js solve-notification/notify-worker.js solve-notification/notify.css)
 academy_units() {
   local inner='cd /srv/academy && python -m pytest -q -p no:cacheprovider tests'
   if [ -d "$TEMPLATES_DIR" ]; then
@@ -288,6 +289,9 @@ case "$cmd" in
         iso --profile test run --rm -T tests python -m pytest -q -p no:cacheprovider /srv/tests/e2e "$@"
       run_suite "Self-test (the core loop main.py --self-test plays)" selftest \
         iso --profile test run --rm -T --no-deps tests python /srv/tests/selftest.py
+      # Last: it restarts, stops and starts services of the test copy (never of the running range).
+      run_suite "Solve switch survives restarts, stop/up and reset (test copy)" unittest \
+        env NEXAMART2_TEST_PROJECT="$ISO_PROJECT" python3 tests/host/test_solve_switch_restarts.py
     else
       echo "The test copy of the range did not become healthy." >&2
       iso ps >&2 || true

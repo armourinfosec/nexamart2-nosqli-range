@@ -66,7 +66,7 @@ read-only root filesystem and tmpfs for `/tmp`. The database engines run as thei
 | mongo | 1536 MB (WiredTiger cache 0.25 GB, nofile 64000) | 512 |
 | shop, shop-secure | 256 MB each | 128 |
 | validator | 256 MB | 64 |
-| academy | 192 MB | 64 |
+| academy | 192 MB | 128 |
 | docstore | 384 MB | 256 |
 | redis-search, redis-drops | 64 MB each | 32 |
 | gateway | 64 MB | 32 |
@@ -87,9 +87,16 @@ read-only root filesystem and tmpfs for `/tmp`. The database engines run as thei
 The README, the launcher's output, the academy's warning bar and the containers' label
 `org.nexamart2.purpose=intentionally-vulnerable-training` all identify the range as a training environment.
 NexaMart2 itself plays a real shop, so it shows no training wording, hints, lab names or Armour Infosec branding.
-The branding suite checks this in both builds.
+The branding suite checks this in both builds. The one exception is the solve notification: the gateway adds a
+same-origin script to NexaMart2's HTML pages that shows a small "Solve messages On | Off" pill and, when a lab is
+solved, a toast and a banner. NexaMart2's own code and Content-Security-Policy are unchanged.
 
 ## Known limits
+
+* **The solve-notification switch has no authentication.** `POST /__solve/settings` on either port changes only
+  whether solve messages show inside NexaMart2. It takes JSON only, so another site cannot flip it with a plain
+  form, and it sets no cookie and no CORS header. Each open `/__solve/events` stream holds one academy thread: the
+  gateway allows 20 per client address and the academy 32 of its 48, so streams cannot starve the pages.
 
 * **Single-user design.** There is one learner per range. Anyone who can reach the published address
   (127.0.0.1:8680 by default) can use every flaw.

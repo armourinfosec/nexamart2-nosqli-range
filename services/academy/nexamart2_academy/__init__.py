@@ -1,7 +1,8 @@
 """NexaMart2 Security Academy: the training dashboard of the NoSQLi Range.
 
 The academy reads the lab catalogue from the manifests and every piece of lab state from the validator's API; it
-keeps no state of its own besides the signed session cookie (CSRF token and flash messages).
+keeps no state of its own besides the signed session cookie (CSRF token and flash messages). The solve
+notification's in-app switch is kept by the validator too (see solve.py).
 """
 from __future__ import annotations
 
@@ -107,6 +108,10 @@ def create_app(client=None, config: dict | None = None) -> Flask:
     def _protect_writes():
         if request.method in SAFE_METHODS:
             return None
+        if request.path.startswith("/__solve/"):
+            # The solve-notification switch is also flipped from NexaMart2's origin. It takes JSON only (another
+            # site cannot send that without a CORS preflight this app never answers) and changes nothing else.
+            return None
         origin = request.headers.get("Origin")
         if origin is not None and origin not in allowed_origins():
             abort(403, description="Cross-origin request refused.")
@@ -125,11 +130,13 @@ def create_app(client=None, config: dict | None = None) -> Flask:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "same-origin"
-        if not request.path.startswith("/static/"):
+        if not request.path.startswith(("/static/", "/__solve/")):
             response.headers["Cache-Control"] = "no-store"
         return response
 
+    from .solve import bp as solve_bp
     from .views import bp
 
     app.register_blueprint(bp)
+    app.register_blueprint(solve_bp)
     return app

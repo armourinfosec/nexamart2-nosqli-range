@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -641,3 +643,234 @@ def test_launch_and_origin_check_use_the_published_address(lan_client):
     refused = lan_client.post(f"/labs/{lab_id}/launch", data={"csrf_token": token, "mode": "vulnerable"},
                               headers={"Origin": "http://127.0.0.1:8690"})
     assert refused.status_code == 403
+
+
+# ---------------------------------------------------------------------------- solve notification (/__solve/)
+SOLVE_DIR = ACADEMY_DIR / "nexamart2_academy" / "solve_notification"
+SOLVE_TAG = '<script src="/__solve/notify.js" data-surface="academy"'
+
+
+SOLVE_FILES = (("notify.js", "text/javascript"), ("notify-worker.js", "text/javascript"), ("notify.css", "text/css"))
+
+
+def solve_app(docs_dir, preview=None, **config):
+    preview = preview or PreviewClient()
+    app = make_app(docs_dir, client=preview, academy_public_url="http://127.0.0.1:8690",
+                   **{"SOLVE_KEEPALIVE_SECONDS": 0.4, "SOLVE_POLL_SECONDS": 0.05, **config})
+    return app, preview
+
+
+def no_cookie_no_cors(response) -> bool:
+    return "Set-Cookie" not in response.headers and not any(
+        h.lower().startswith("access-control-") for h in response.headers.keys())
+
+
+def sse_blocks(text: str) -> list[tuple[str, object]]:
+    """[("settings", {...}), ("solved", {...}), (":", "keepalive"), ...] from an event-stream text."""
+    out = []
+    for block in text.split("\n\n"):
+        if not block.strip():
+            continue
+        if block.startswith(":"):
+            out.append((":", block[1:].strip()))
+            continue
+        fields = dict(line.split(": ", 1) for line in block.splitlines())
+        out.append((fields["event"], json.loads(fields["data"])))
+    return out
+
+
+class Stream:
+    def __init__(self, client, **kw):
+        self.response = client.get("/__solve/events", buffered=False, **kw)
+        self.chunks = iter(self.response.response)
+        self.text = ""
+
+    def until(self, predicate, timeout: float = 8.0) -> list:
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            chunk = next(self.chunks)
+            self.text += chunk.decode() if isinstance(chunk, bytes) else chunk
+            if self.text.endswith("\n\n") and predicate(sse_blocks(self.text)):
+                return sse_blocks(self.text)
+        raise AssertionError(f"stream did not get there: {self.text!r}")
+
+    def close(self):
+        self.response.close()
+
+
+def test_solve_files_are_the_shared_files_and_are_served_unchanged(docs_dir):
+    if not TEMPLATES.is_dir():
+        pytest.skip("shared templates folder not available")
+    client = solve_app(docs_dir)[0].test_client()
+    assert sorted(p.name for p in SOLVE_DIR.iterdir()) == sorted(name for name, _ in SOLVE_FILES)
+    for name, ctype in SOLVE_FILES:
+        shared = (TEMPLATES / "solve-notification" / name).read_bytes()
+        assert (SOLVE_DIR / name).read_bytes() == shared, f"{name} differs from templates/solve-notification"
+        r = client.get(f"/__solve/{name}")
+        assert r.status_code == 200 and r.data == shared
+        assert r.headers["Content-Type"].startswith(ctype)
+        assert r.headers["Cache-Control"] == "max-age=3600"
+        assert no_cookie_no_cors(r)
+
+
+def test_solve_settings_contract(docs_dir):
+    client = solve_app(docs_dir)[0].test_client()
+    r = client.get("/__solve/settings")
+    assert r.status_code == 200 and r.get_json() == {"in_app": True} and no_cookie_no_cors(r)
+    # JSON from NexaMart2's origin, with no academy session or CSRF token: allowed; no cookie, no CORS header.
+    r = client.post("/__solve/settings", json={"in_app": False}, headers={"Origin": "http://127.0.0.1:8680"})
+    assert r.status_code == 204 and no_cookie_no_cors(r)
+    assert client.get("/__solve/settings").get_json() == {"in_app": False}
+    assert client.post("/__solve/settings", data={"in_app": "true"}).status_code == 415
+    assert client.post("/__solve/settings", data='{"in_app": true}', content_type="text/plain").status_code == 415
+    assert client.get("/__solve/settings").get_json() == {"in_app": False}, "a refused POST changes nothing"
+    assert client.post("/__solve/settings", json={"in_app": "yes"}).status_code == 400
+    assert client.post("/__solve/settings", json={}).status_code == 400
+    assert client.post("/__solve/settings", data="{not json", content_type="application/json").status_code == 400
+    assert client.post("/__solve/settings", json={"in_app": True}).status_code == 204
+    assert client.get("/__solve/settings").get_json() == {"in_app": True}
+    for method, path in (("get", "/__solve/"), ("get", "/__solve/other"), ("post", "/__solve/events"),
+                         ("put", "/__solve/settings"), ("post", "/__solve/notify.js")):
+        assert getattr(client, method)(path).status_code == 404, (method, path)
+
+
+def test_solve_stream_replays_announces_and_follows_the_switch(docs_dir):
+    app, preview = solve_app(docs_dir)
+    preview.record_solve("OPR-02", 1, at=time.time() - 700)        # older than 10 minutes: not replayed
+    preview.record_solve("OPR-01", 3, at=time.time() - 60)
+    client = app.test_client()
+    stream = Stream(client, headers={"Host": "192.168.1.7:8680"})
+    try:
+        assert stream.response.headers["Content-Type"].startswith("text/event-stream")
+        assert stream.response.headers["Cache-Control"] == "no-cache"
+        assert stream.response.headers["X-Accel-Buffering"] == "no"
+        assert no_cookie_no_cors(stream.response)
+        blocks = stream.until(lambda b: len(b) >= 2)
+        assert blocks[0] == ("settings", {"in_app": True})
+        name, solve = blocks[1]
+        assert name == "solved" and set(solve) == {"lab", "title", "generation", "solved_at", "academy_url"}
+        assert solve["lab"] == "OPR-01" and solve["title"] == CATALOG.get("OPR-01").title and solve["generation"] == 3
+        assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", solve["solved_at"])
+        assert solve["academy_url"] == "http://192.168.1.7:8690/labs/OPR-01", "on the address the page was loaded from"
+        assert all(s.get("lab") != "OPR-02" for n, s in blocks if n == "solved")
+
+        preview.record_solve("AUTH-01", 2)                            # a new solve, no academy page involved
+        blocks = stream.until(lambda b: any(n == "solved" and s["lab"] == "AUTH-01" for n, s in b))
+        new = [s for n, s in blocks if n == "solved" and s["lab"] == "AUTH-01"][0]
+        assert new["generation"] == 2 and new["title"] == CATALOG.get("AUTH-01").title
+        assert [s["lab"] for n, s in blocks if n == "solved"].count("OPR-01") == 1, "each solve is sent once"
+
+        assert app.test_client().post("/__solve/settings", json={"in_app": False}).status_code == 204
+        stream.until(lambda b: ("settings", {"in_app": False}) in b)
+        stream.until(lambda b: (":", "keepalive") in b)
+    finally:
+        stream.close()
+
+
+def test_replay_is_each_labs_current_solve_with_a_stable_time(docs_dir):
+    app, preview = solve_app(docs_dir)
+    preview.record_solve("OPR-01", 2, at=time.time() - 120)
+    preview.record_solve("OPR-01", 3, at=time.time() - 60)        # the same lab again: only the latest is replayed
+    preview.record_solve("AUTH-01", 1, at=time.time() - 30)
+    client = app.test_client()
+    first, second = Stream(client), Stream(client)
+    try:
+        replays = [[s for n, s in st.until(lambda b: sum(n == "solved" for n, _ in b) >= 2) if n == "solved"]
+                   for st in (first, second)]
+        assert [(s["lab"], s["generation"]) for s in replays[0]] == [("OPR-01", 3), ("AUTH-01", 1)], "oldest first"
+        assert replays[0] == replays[1], "solved_at (and everything else) is the same in every replay"
+    finally:
+        first.close()
+        second.close()
+    preview.reset("OPR-01")                                        # what the validator's reset leaves in lab_state
+    late = Stream(client)
+    try:
+        blocks = late.until(lambda b: len(b) >= 1)
+        late.until(lambda b: (":", "keepalive") in b)
+        assert [s["lab"] for n, s in sse_blocks(late.text) if n == "solved"] == ["AUTH-01"], \
+            "after a reset the replay no longer includes that lab's earlier solve"
+        assert blocks[0][0] == "settings"
+    finally:
+        late.close()
+
+
+def test_a_solve_recorded_by_one_process_reaches_a_stream_held_by_another(docs_dir):
+    # Two academy apps stand for two server processes: each has its own reader, they share only the store
+    # (here the preview client, in the range the validator's MongoDB).
+    store = PreviewClient()
+    one, _ = solve_app(docs_dir, store)
+    two, _ = solve_app(docs_dir, store)
+    held = Stream(two.test_client())
+    try:
+        held.until(lambda b: ("settings", {"in_app": True}) in b)
+        store.record_solve("OPR-03", 4)                               # recorded elsewhere, not through `two`
+        held.until(lambda b: any(n == "solved" and s["lab"] == "OPR-03" and s["generation"] == 4 for n, s in b))
+        assert one.test_client().post("/__solve/settings", json={"in_app": False}).status_code == 204
+        held.until(lambda b: ("settings", {"in_app": False}) in b)
+    finally:
+        held.close()
+
+
+def test_open_streams_are_capped_per_process_and_closing_frees_a_place(docs_dir):
+    app, _ = solve_app(docs_dir, SOLVE_STREAM_LIMIT=2)
+    client = app.test_client()
+    streams = [Stream(client), Stream(client)]
+    try:
+        for st in streams:
+            st.until(lambda b: len(b) >= 1)
+        refused = client.get("/__solve/events")
+        assert refused.status_code == 503 and refused.headers["Retry-After"] == "5"
+        assert client.get("/labs/OPR-01").status_code == 200, "pages are still served"
+        streams.pop().close()
+        again = Stream(client)
+        streams.append(again)
+        assert again.response.status_code == 200
+        again.until(lambda b: len(b) >= 1)
+    finally:
+        for st in streams:
+            st.close()
+
+
+def test_academy_url_on_the_academy_origin(docs_dir):
+    app, preview = solve_app(docs_dir)
+    preview.record_solve("CDB-01", 1)
+    stream = Stream(app.test_client(), headers={"Host": "127.0.0.1:8690"})
+    try:
+        blocks = stream.until(lambda b: any(n == "solved" for n, _ in b))
+        assert [s for n, s in blocks if n == "solved"][0]["academy_url"] == "http://127.0.0.1:8690/labs/CDB-01"
+    finally:
+        stream.close()
+
+
+def test_every_academy_page_loads_the_solve_script(client):
+    for path in ("/", "/progress", "/accounts", "/mailbox", "/environment", "/docs", "/labs/OPR-01"):
+        html = client.get(path).get_data(as_text=True)
+        head = html.split("</head>")[0]
+        assert head.count(SOLVE_TAG) == 1, path
+        assert head.index('src="/static/theme.js"') < head.index(SOLVE_TAG), "after theme.js"
+        tag = re.search(re.escape(SOLVE_TAG) + r'[^>]*>', head).group(0)
+        if path.startswith("/labs/"):
+            assert tag == SOLVE_TAG + ' data-lab="OPR-01" defer>'
+        else:
+            assert tag == SOLVE_TAG + " defer>"
+
+
+def test_solve_switch_on_the_lab_and_progress_pages(client):
+    switch = ('<div class="solve-switch" data-solve-switch role="group" aria-label="Solve message in NexaMart2">',
+              '<span class="small muted">Solve message in NexaMart2:</span>',
+              '<button type="button" class="btn btn-secondary" data-solve-value="on" aria-pressed="true">On</button>',
+              '<button type="button" class="btn btn-secondary" data-solve-value="off" aria-pressed="false">Off</button>',
+              '<button type="button" class="btn btn-secondary btn-block" data-solve-desktop>Desktop alerts</button>')
+    lab = client.get("/labs/OPR-01").get_data(as_text=True)
+    positions = [lab.index(part) for part in switch]
+    assert positions == sorted(positions)
+    assert lab.index("Open NexaMart2 ↗</a>", lab.index("Lab environment")) < positions[0] < lab.index('<hr class="rule">', positions[0]) \
+        < lab.index("Check your solution")
+    progress = client.get("/progress").get_data(as_text=True)
+    row = progress.split('<div class="row actions-row">')[1].split("</div>\n\n")[0]
+    assert all(part in row for part in switch)
+    css = (ACADEMY_DIR / "nexamart2_academy" / "static" / "academy.css").read_text(encoding="utf-8").split("/* lab-specific */")[1]
+    for rule in (".solve-switch { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }",
+                 ".solve-switch .btn { padding: 4px 12px; }",
+                 '.solve-switch .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }'):
+        assert rule in css

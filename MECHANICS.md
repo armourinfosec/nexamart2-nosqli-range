@@ -38,7 +38,12 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 | Concurrent `$where` queries per session | 2 (`LAB_MAX_JS_QUERIES`), extras get HTTP 429 | services/shop/src/jslimit.js |
 | Watchdog | kills lab operations running ≥ 10 s, checks every 5 s | nexamart2_validator/watchdog.py |
 | Redis Lua busy threshold | 1000 ms; SCRIPT KILL after 2 s, SHUTDOWN NOSAVE if the script wrote | services/redis/redis.conf, watchdog.py |
-| Gateway read timeout | 20 s (shop), 60 s (academy) | services/gateway/nginx.conf |
+| Gateway read timeout | 20 s (shop), 60 s (academy), 1 h for the `/__solve/events` stream | services/gateway/nginx.conf |
+| Solve notification replay | each lab's latest solve of the last 600 s, current generation only (a reset drops it) | nexamart2_academy/solve.py, nexamart2_validator/state.py |
+| Solve notification stream | one reader per academy process reads the shared store every 0.5 s while a stream is open; `: keepalive` every 15 s | nexamart2_academy/solve.py |
+| Open solve streams | 20 per client address at the gateway (both ports together), 32 per academy process | services/gateway/nginx.conf, nexamart2_academy/solve.py |
+| Solve-notification files | `Cache-Control: max-age=3600` | nexamart2_academy/solve.py |
+| Solve messages inside NexaMart2 | On by default; kept in `nm2_training.meta`, survives stop, up and resets | nexamart2_validator/state.py |
 | Self-healing | instances in error or stuck preparing > 120 s are re-provisioned every 30 s | nexamart2_validator/provision.py (`heal`) |
 | Gift-card balance checks (patched build) | 10 per minute per session | services/shop/src/features/cart.js |
 | Till PIN lockout | 5 wrong PINs lock for 15 min | services/shop/src/features/pos.js |
@@ -52,7 +57,7 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 | mongo | 1536 MB (WiredTiger cache 0.25 GB, nofile 64000) | 1.0 | 512 | docker-compose.yml; raised from the planned 768 MB after "Too many open files" crashes and a 737 MB peak under test |
 | shop, shop-secure | 256 MB each | 0.75 | 128 | docker-compose.yml |
 | validator | 256 MB | 0.5 | 64 | docker-compose.yml |
-| academy | 192 MB | 0.5 | 64 | docker-compose.yml |
+| academy | 192 MB | 0.5 | 128 (48 request threads, at most 32 of them holding solve streams) | docker-compose.yml |
 | docstore (CouchDB) | 384 MB | 0.5 | 256 | docker-compose.yml |
 | redis-search, redis-drops | 64 MB each (`maxmemory 48mb`) | 0.25 | 32 | docker-compose.yml, redis.conf |
 | gateway | 64 MB | 0.25 | 32 | docker-compose.yml |
@@ -93,9 +98,10 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 |---|---|---|
 | End-to-end lab regression (22 labs × benign, exploit vulnerable, exploit secure, reset) | 88 | tests/e2e/test_labs.py (88 passed) |
 | Shop units (node:test) | 27 | services/shop/test/*.test.js (27 passed) |
-| Academy units (pytest) | 141 | services/academy/tests/test_academy.py (141 passed, 0 skipped) |
+| Academy units (pytest) | 150 | services/academy/tests/test_academy.py (150 passed, 0 skipped) |
 | Launcher: address switch and test counting (unittest, host) | 25 | tests/launcher/*.py (25 passed) |
 | Self-test steps (tests/selftest.py, in the test copy) | 6 | ./nexamart2 test (6 passed) |
-| Whole `./nexamart2 test` run | 327 | TOTAL: 327 passed, 0 failed, 0 skipped |
-| Validator units (pytest) | 8 | services/validator/tests/test_validator.py (8 passed) |
-| All end-to-end tests (labs, business workflows, isolation, branding, manifests) | 119 | tests/e2e (119 passed in the full `./nexamart2 test` run) |
+| Solve switch survives restarts, stop/up and reset (host, test copy) | 4 | tests/host/test_solve_switch_restarts.py (4 passed) |
+| Whole `./nexamart2 test` run | 352 | TOTAL: 352 passed, 0 failed, 0 skipped |
+| Validator units (pytest) | 10 | services/validator/tests/test_validator.py (10 passed) |
+| All end-to-end tests (labs, business workflows, isolation, branding, manifests, solve notification) | 129 | tests/e2e (129 passed in the full `./nexamart2 test` run) |

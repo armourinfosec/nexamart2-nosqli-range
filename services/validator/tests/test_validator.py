@@ -121,3 +121,59 @@ def test_registry_has_22_labs_with_known_rules():
     for spec in LABS.values():
         assert spec.rule in rules.RULES
         assert spec.engine in ("mongodb", "redis", "couchdb")
+
+
+# ---------------------------------------------------------------------------- solve notification API (announcing only)
+class _SolveState:
+    """Stands in for State's three solve-notification methods; the real ones are exercised end to end."""
+
+    def __init__(self):
+        self.in_app = True
+        self.rows = [{"lab": "OPR-01", "generation": 2, "at": datetime(2026, 12, 2, 8, 24, 51, tzinfo=timezone.utc)},
+                     {"lab": "LIVE", "generation": 1, "at": datetime(2026, 12, 2, 8, 25, 0, tzinfo=timezone.utc)},
+                     {"lab": "AUTH-01", "generation": 5, "at": datetime(2026, 12, 2, 8, 26, 3, tzinfo=timezone.utc)}]
+        self.asked = []
+
+    def solve_settings(self):
+        return {"in_app": self.in_app}
+
+    def set_solve_settings(self, value):
+        self.in_app = value
+
+    def recent_solves(self, seconds):
+        self.asked.append(seconds)
+        return list(self.rows)
+
+
+def _solve_api():
+    from types import SimpleNamespace
+
+    from nexamart2_validator.api import create_app
+    from nexamart2_validator.config import SETTINGS
+
+    state = _SolveState()
+    app = create_app(prov=SimpleNamespace(state=state), settings=SETTINGS)
+    return app.test_client(), state, {"X-Academy-Token": SETTINGS.academy_token}
+
+
+def test_solve_feed_lists_recent_solves_for_the_academy_only():
+    client, state, auth = _solve_api()
+    assert client.get("/v1/solve").status_code == 403
+    r = client.get("/v1/solve?seconds=600", headers=auth)
+    assert r.status_code == 200
+    assert r.get_json() == {"in_app": True, "solves": [
+        {"lab": "OPR-01", "generation": 2, "solvedAt": "2026-12-02T08:24:51Z"},
+        {"lab": "AUTH-01", "generation": 5, "solvedAt": "2026-12-02T08:26:03Z"}]}
+    assert state.asked == [600]
+    assert client.get("/v1/solve?seconds=99999", headers=auth).status_code == 200 and state.asked[-1] == 3600
+    assert client.get("/v1/solve?seconds=x", headers=auth).status_code == 400
+
+
+def test_solve_switch_takes_a_boolean_only():
+    client, state, auth = _solve_api()
+    assert client.post("/v1/solve/settings", json={"in_app": False}).status_code == 403
+    r = client.post("/v1/solve/settings", json={"in_app": False}, headers=auth)
+    assert r.status_code == 200 and r.get_json() == {"in_app": False} and state.in_app is False
+    for body in ({"in_app": "false"}, {"in_app": 0}, {}, ["in_app"]):
+        assert client.post("/v1/solve/settings", json=body, headers=auth).status_code == 400
+    assert state.in_app is False

@@ -85,6 +85,16 @@ Customers sign in at `/account/login`, staff at `/admin/login`.
 
 Without a launch ticket, NexaMart2 serves the **live store**, a separate database that always runs secure code.
 
+### Solve messages
+
+When a lab is solved you hear about it at once. The academy always shows a toast ("✓ Lab solved: …"), a
+congratulations banner on that lab's page, a "✓ Solved – " tab title while it is in the background and, if you
+allowed **Desktop alerts** (on `127.0.0.1` only), a desktop notification. Inside NexaMart2 the same toast and a
+banner at the top of the page appear too, behind a **Solve messages On | Off** switch that starts On: flip it from
+the pill at the bottom left of every NexaMart2 page, or from **Solve message in NexaMart2** on a lab page or the
+Progress page. The switch is kept with the validator's state: it survives `stop`, `up` and every reset, and
+`./nexamart2 down` puts it back to On. This only announces a solve; how a solve is decided does not change.
+
 ## Commands
 
 | Command | What it does |
@@ -197,11 +207,12 @@ Last full run (`./nexamart2 test`, ALL TEST SUITES PASSED):
 | Compose and binding checks (`tools/verify_compose.py`, host) | 1 passed |
 | Launcher: address switch and test counting (`tests/launcher`, host, standard library) | 25 passed |
 | Shop units (`node:test`, offline) | 27 passed |
-| Validator units (pytest, offline) | 8 passed |
-| Academy units (pytest, offline) | 141 passed |
-| End-to-end: 22 labs × 4 checks, business workflows, isolation, branding, manifests | 119 passed (88 of them lab checks) |
+| Validator units (pytest, offline) | 10 passed |
+| Academy units (pytest, offline) | 150 passed |
+| End-to-end: 22 labs × 4 checks, business workflows, isolation, branding, manifests, solve notification | 129 passed (88 of them lab checks) |
 | Self-test (`tests/selftest.py`: move, act, hud, secure, reset, isolation) | 6 passed |
-| **TOTAL** | **327 passed, 0 failed, 0 skipped** |
+| Solve switch survives restarts, stop/up and reset (`tests/host/test_solve_switch_restarts.py`, test copy) | 4 passed |
+| **TOTAL** | **352 passed, 0 failed, 0 skipped** |
 
 ## Scope and limitations
 
