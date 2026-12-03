@@ -31,6 +31,14 @@ TARGET_SETS = {
     "REST-07": ("staff_coupon", "The coupon check confirmed the internal staff coupon's exact code for a customer."),
     "REST-08": ("northwind_docs", "The payouts API returned Northwind Pottery's payouts to another seller."),
     "REST-09": ("licence", "The licence check confirmed the exact key of Kestrel Analytics' licence (order {licence_order})."),
+    "SOAP-01": ("foreign_shipments", "The partner service returned other carriers' shipments to Swiftship."),
+    "SOAP-02": ("ops_partner", "The partner service accepted a WS-Security token for the nm2-ops account without its password."),
+    "SOAP-03": ("margaret_shipments", "The withdrawn tracking action returned a shipment to Margaret Ellison-Vance."),
+    "SOAP-04": ("upcoming", "The partner brand feed returned unreleased (upcoming) products."),
+    "SOAP-05": ("key_queue", "A stored routing rule put key-account orders on Swiftship's pick list."),
+    "SOAP-06": ("ops_partner", "The carrier report returned the nm2-ops partner account from another collection."),
+    "SOAP-07": ("pin_delivery", "Delivery of shipment {pin_tracking} was confirmed with the recipient's PIN."),
+    "SOAP-08": ("northwind_docs", "The settlements operation returned Northwind Pottery's documents to another seller."),
 }
 
 
@@ -64,7 +72,7 @@ def target_documents_returned(spec: LabSpec, obs: dict, st: dict, db, engines) -
             return None
     if spec.id == "API-02" and actor_id == st["targets"]["dalia"]:
         return None
-    if spec.id in ("CDB-01", "CDB-02", "REST-08") and actor.get("sellerId") == "S-1187":
+    if spec.id in ("CDB-01", "CDB-02", "REST-08", "SOAP-08") and actor.get("sellerId") == "S-1187":
         return None
     if spec.id == "REST-09" and actor_id == st["targets"]["kestrel"]:
         return None

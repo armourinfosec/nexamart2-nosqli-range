@@ -33,4 +33,12 @@ module.exports = {
   'REST-07': require('./rest07-coupon-validate'),
   'REST-08': require('./rest08-payout-cursor'),
   'REST-09': require('./rest09-licence-verify'),
+  'SOAP-01': require('./soap01-shipment-criteria'),
+  'SOAP-02': require('./soap02-usernametoken'),
+  'SOAP-03': require('./soap03-track-v1'),
+  'SOAP-04': require('./soap04-brand-feed'),
+  'SOAP-05': require('./soap05-routing-rule'),
+  'SOAP-06': require('./soap06-report-stages'),
+  'SOAP-07': require('./soap07-delivery-pin'),
+  'SOAP-08': require('./soap08-settlements'),
 };

@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/banner.png" alt="NexaMart2 NoSQLi Range — 31 hands-on NoSQL injection labs on MongoDB, Redis and CouchDB in a realistic marketplace, each with a patched build to compare" width="100%">
+  <img src=".github/banner.png" alt="NexaMart2 NoSQLi Range — 39 hands-on NoSQL injection labs on MongoDB, Redis and CouchDB in a realistic marketplace, each with a patched build to compare" width="100%">
 </p>
 
 # NexaMart2 NoSQLi Range
@@ -32,7 +32,8 @@ This range teaches you to find, exploit, understand and fix **NoSQL injection** 
 injection, authentication bypass, Boolean and blind extraction, server-side JavaScript (`$where`) injection,
 query-object injection in JSON APIs, aggregation pipeline injection, second-order injection and Extended JSON
 type confusion, plus injection into the Redis Query Engine, Redis Lua scripts, CouchDB Mango selectors and
-CouchDB's HTTP view API. The API labs teach the same flaws through NexaMart2's own REST API. Every lab runs
+CouchDB's HTTP view API. The API labs teach the same flaws through NexaMart2's own REST API and its partner SOAP
+service. Every lab runs
 against a real engine: MongoDB 8.0.38, Redis 8.2.11 and CouchDB 3.5.3.
 
 ## Quick start
@@ -48,7 +49,7 @@ about 1.5–2 GB of free RAM, and internet access while the images build. See
 ./nexamart2 down      # stop and remove containers, networks, volumes and the range's images
 ```
 
-On the first start the validator prepares the live store and then the 31 lab databases in the background. Lab
+On the first start the validator prepares the live store and then the 39 lab databases in the background. Lab
 cards show **Preparing** until their instance is ready.
 
 Learner accounts (all synthetic; each lab page says which one to use):
@@ -152,15 +153,29 @@ and `./nexamart2 down` puts it back to On. This only announces a solve; how a so
 | REST-08 | The cursor knows too much | REST API · Database-specific: CouchDB | Advanced | CouchDB 3.5 Mango |
 | REST-09 | Behind the public docs | REST API · Blind | Advanced | MongoDB 8.0 |
 
-31 labs: 25 on MongoDB, 3 on Redis, 3 on CouchDB · 8 Beginner, 13 Intermediate, 10 Advanced · every lab is
+**SOAP API** (category · technique)
+
+| ID | Title | Category | Level | Engine |
+|---|---|---|---|---|
+| SOAP-01 | Every partner's shipments | SOAP API · Operator injection | Beginner | MongoDB 8.0 |
+| SOAP-02 | The ops account's token | SOAP API · Authentication bypass | Beginner | MongoDB 8.0 |
+| SOAP-03 | The old tracking action | SOAP API · Operator injection | Beginner | MongoDB 8.0 |
+| SOAP-04 | Brand feed past the filter | SOAP API · Database-specific: Redis | Intermediate | Redis 8.2 Query Engine |
+| SOAP-05 | A routing rule for later | SOAP API · Second-order | Intermediate | MongoDB 8.0 |
+| SOAP-06 | Report stages | SOAP API · Aggregation | Intermediate | MongoDB 8.0 |
+| SOAP-07 | The delivery PIN | SOAP API · Blind | Advanced | MongoDB 8.0 |
+| SOAP-08 | Settlements over SOAP 1.2 | SOAP API · Database-specific: CouchDB | Advanced | CouchDB 3.5 Mango |
+
+39 labs: 31 on MongoDB, 4 on Redis, 4 on CouchDB · 11 Beginner, 16 Intermediate, 12 Advanced · every lab is
 CWE-943. The 22 labs above the API labs keep their own mix (18/2/2 engines, 5/10/7 levels); the 9 REST API labs
-are 3 Beginner, 3 Intermediate and 3 Advanced, and each names the technique it uses. Routes, parameters, objectives and completion conditions are in the
+are 3 Beginner, 3 Intermediate and 3 Advanced, the 8 SOAP API labs 3, 3 and 2, and each API lab names the
+technique it uses. Routes, parameters, objectives and completion conditions are in the
 [lab catalogue](docs/lab-catalog.md).
 
 Each lab has a manifest (`labs/<LAB-ID>/lab-manifest.yaml`) with its scenario, objective, prerequisites,
 accounts, the query the application builds (vulnerable and secure), completion condition, reset procedure,
 source-to-sink flow, root cause, remediation, hints, walkthrough and the regression test that proves it.
-API labs add `api` (rest), `technique` (one of the eight categories above) and `api_entry`.
+API labs add `api` (rest or soap), `technique` (one of the eight categories above) and `api_entry`.
 
 ### API labs
 
@@ -169,10 +184,17 @@ NexaMart2's own APIs, on NexaMart2's port (8680) through the same gateway; no ot
 | API | Entry point | Documentation | Way in from the shop |
 |---|---|---|---|
 | REST, the app API | `http://127.0.0.1:8680/api/v2` (the retired `/api/v1` still answers in REST-02) | OpenAPI 3.1 at `/api/v2/openapi.json` | Footer link **Developers** (`/developers`) |
+| SOAP, the partner fulfilment service (SOAP 1.1 and 1.2) | `http://127.0.0.1:8680/soap/FulfilmentService` | WSDL 1.1 at `/soap/FulfilmentService?wsdl` | **Developers** page, section "Partner fulfilment service" |
 
 The API uses the shop's session: sign in on the website and send its cookies (`nexamart2_lab`, `nexamart2_build`,
 `nexamart2_sid`; copy them from the browser where you launched the lab). Each walkthrough gives the exact `curl`
 requests.
+
+The SOAP service signs partners in with a WS-Security `UsernameToken` in the SOAP Header (each SOAP lab's manifest
+gives the partner account); send the lab cookies `nexamart2_lab` and `nexamart2_build` with it so the request
+reaches your lab instance. Its XML parser refuses any document type declaration, so no DTD or external entity is
+ever read; character references and CDATA sections work as XML defines them. SOAP walkthroughs send the whole
+envelope with `curl --data-binary @-`.
 
 ## Repository layout
 
@@ -244,14 +266,14 @@ Last full run (`./nexamart2 test`, ALL TEST SUITES PASSED):
 |---|---|
 | Compose and binding checks (`tools/verify_compose.py`, host) | 1 passed |
 | Launcher: address switch and test counting (`tests/launcher`, host, standard library) | 25 passed |
-| Shop units (`node:test`, offline) | 37 passed |
+| Shop units (`node:test`, offline) | 49 passed |
 | Validator units (pytest, offline) | 10 passed |
-| Academy units (pytest, offline) | 184 passed |
-| End-to-end: 31 labs × 4 checks, business workflows, isolation, branding, manifests, solve notification | 166 passed (124 of them lab checks) |
+| Academy units (pytest, offline) | 208 passed |
+| End-to-end: 39 labs × 4 checks, business workflows, isolation, branding, manifests, solve notification | 198 passed (156 of them lab checks) |
 | Self-test (`tests/selftest.py`: move, act, hud, secure, reset, isolation) | 6 passed |
 | Solve pill on the first launch only, gone once picked (`tests/host/test_solve_pill_browser.py`, host Chromium, test copy) | 4 passed |
 | Solve switch survives restarts, stop/up and reset (`tests/host/test_solve_switch_restarts.py`, test copy) | 4 passed |
-| **TOTAL** | **437 passed, 0 failed, 0 skipped** |
+| **TOTAL** | **505 passed, 0 failed, 0 skipped** |
 
 ## Scope and limitations
 

@@ -19,7 +19,8 @@ def manifests():
 
 
 ORIGINAL = 22  # the labs before the API labs; their mix must not change
-API_SPLIT = {"rest": {"Beginner": 3, "Intermediate": 3, "Advanced": 3}}  # templates/api-labs.md
+API_SPLIT = {"rest": {"Beginner": 3, "Intermediate": 3, "Advanced": 3},  # templates/api-labs.md
+             "soap": {"Beginner": 3, "Intermediate": 3, "Advanced": 2}}
 TECHNIQUES = {"operator", "auth", "boolean", "blind", "json-api", "aggregation", "second-order", "engine"}
 
 

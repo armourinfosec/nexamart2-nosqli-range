@@ -9,7 +9,7 @@ Every lab instance and the live store get the same NexaMart2 data, generated det
 | Database | Account | Contents |
 |---|---|---|
 | `nm2_live` | `shop_live` (`readWrite` on it) | The live store (no lab bound) |
-| `nm2_lab_<lab>` × 31 (for example `nm2_lab_opr01`) | `lab_<lab>` (`readWrite` on it), new password per reset | One full copy of NexaMart2 per lab instance |
+| `nm2_lab_<lab>` × 39 (for example `nm2_lab_opr01`) | `lab_<lab>` (`readWrite` on it), new password per reset | One full copy of NexaMart2 per lab instance |
 | `nm2_lab_agg03` | also `lab_agg03_analytics` (custom role: `find` on `orders`, `order_items`, `products`) | Used by the patched build's analytics |
 | `nm2_training` | validator only | `lab_state`, `progress`, `activity` (capped), `observations` (capped), `tickets` (TTL), `meta` |
 
@@ -41,6 +41,9 @@ Every lab instance and the live store get the same NexaMart2 data, generated det
 | `pickups` (API labs) | click & collect: `code` (six-digit integer), `storeId`, `orderNumber`, `customerId`, `customerName`, `items`, `status` | none | none |
 | `repair_cases` (API labs) | `caseNumber` (`RC-` + 6 digits), `customerId`, `emailLower`, `customerName`, `company`, `product`, `status`, `notes` | none | none |
 | `billing_profiles`, `invoices` (API labs) | business billing: `userId`, `company`, `vatId`, `invoiceEmail`; invoices `number`, `company`, `orderNumber`, `totalCents` | none (REST-05 stores what its old handler is sent) | none |
+| `partners` (SOAP labs) | partner accounts of the SOAP service: `username`, `name`, `carrierCode` (`SWIFT`, `PWING`, `NBF`, `KAD`, `OPS`), `role` (`carrier`\|`ops`\|`seller`), `wsPassword` (UsernameToken PasswordText), `active`, `sellerId` | none | unique `username` |
+| `shipments` (SOAP labs) | `trackingNumber` (`1Z` + 10), `orderNumber`, `carrier`, `status`, `recipient{name, region, city}`, `shippedOn` (`YYYY-MM-DD`), `valueCents`, `delivery{pin}` (six digits) | none | unique `trackingNumber`; `carrier` |
+| `fulfilment_queue`, `routing_rules` (SOAP labs) | orders waiting at the warehouse: `orderNumber`, `carrier`, `region`, `dock`, `customerName`, `company`, `items`, `valueCents`, `priority`; rules `partnerId`, `name`, `match`, `dock`, `createdAt` | none (SOAP-05 stores what its old handler is sent) | none |
 
 "Strict, closed" means every field is typed and any unknown field is refused. "Typed" means required fields and
 types, with extra fields allowed. All validators use `validationLevel: "strict"` and `validationAction: "error"`.
@@ -61,6 +64,7 @@ The probe shows that an aggregation `$out` into a validated collection is refuse
 | Support tickets / saved searches / report configs | 150 / 60 / 14 |
 | Audit log entries | 2,000 |
 | Affiliates / commissions / payouts | 20 / 398 / 70 |
+| Partner accounts / shipments / fulfilment queue / routing rules | 6 / 154 / 40 (11 key-account orders for Swiftship) / 1 |
 
 Dates fall between 2026-03-01 and 2026-11-30. Named records the labs use: Jordan Blake (the learner, `C-104233`),
 Dalia Ferreira, Margaret Ellison-Vance (key account), Nadia Harbor of Harbor & Finch Events (corporate gift card),
@@ -73,7 +77,9 @@ Applied by `provision.build_instance()` with Python's `secrets` module on every 
 and API key hash, the staff coupon code (`NM2STAFF-` + 6), the corporate gift card number, the target licence key,
 mara.quinn's till PIN (6 digits, stored in plain text in the shipped data and as scrypt in `pinHash`), Margaret's
 account number, the seller API key (`nm2_sk_` + 32 hex, stored as SHA-256), the OPR-01 target order and every lab
-account password. The academy shows the learner only their own values (for example the seller API key).
+account password, the passwords of the partner accounts the learner does not own (`parcelwing`, `northbound`,
+`keydesk`, `nm2-ops`) and the delivery PIN of the parcel out for delivery (SOAP-07). The academy shows the learner
+only their own values (for example the seller API key).
 
 ## Redis
 
@@ -86,7 +92,7 @@ Neither Redis server persists data; the validator rebuilds both after a restart.
 
 ## CouchDB (Seller Hub)
 
-Partitioned databases `nm2_sellerhub_live` and one per CouchDB lab (`nm2_sellerhub_cdb01`, `_cdb02`, `_rest08`), partitioned by seller
+Partitioned databases `nm2_sellerhub_live` and one per CouchDB lab (`nm2_sellerhub_cdb01`, `_cdb02`, `_rest08`, `_soap08`), partitioned by seller
 id (document ids `S-1043:…`). Each holds 990 documents for 30 sellers: a `seller` profile, 12 monthly `statement`
 documents (`gross`, `fees`, `net`, `orders`) and 20 `payout` documents (`amount`, `bank_last4`, `status`,
 `reference`) per seller. Design documents:

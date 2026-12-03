@@ -148,6 +148,11 @@ class Provisioner:
         api = seed.api_data(data, named)  # new collections only; the base data above is not changed
         data.update(api)
         waitlists = seed.waitlists()
+        soap = seed.soap_data(data, named)
+        data.update(soap)
+        for username in ("parcelwing", "northbound", "keydesk", "nm2-ops"):
+            named["partner:" + username]["wsPassword"] = secrets.token_urlsafe(15)
+        named["pin_shipment"]["delivery"]["pin"] = f"{secrets.randbelow(10 ** 6):06d}"
         targets = {
             "admin": str(admin["_id"]), "admin_hash": admin["passwordHash"],
             "target_order": str(target_order["_id"]), "target_order_owner": str(target_order["customerId"]),
@@ -173,6 +178,12 @@ class Provisioner:
             "foreign_invoices": [str(i["_id"]) for i in api["invoices"] if i["company"] != seed.JORDAN_COMPANY],
             "invitation_waitlist": [w["id"] for _, w in waitlists if w["tier"] == "invitation"],
             "products": [str(p["_id"]) for p in products],
+            "foreign_shipments": [str(x["_id"]) for x in soap["shipments"] if x["carrier"] != "SWIFT"],
+            "margaret_shipments": [str(x["_id"]) for x in soap["shipments"] if x["recipient"]["name"] == "Margaret Ellison-Vance"],
+            # SOAP-07's target is the delivery confirmation, not the shipment record Swiftship may read anyway.
+            "pin_delivery": "delivery:" + str(named["pin_shipment"]["_id"]),
+            "ops_partner": str(named["partner:nm2-ops"]["_id"]),
+            "key_queue": [str(q["_id"]) for q in soap["fulfilment_queue"] if q["region"] == "KEY"],
         }
         secrets_ = {"admin_password_hash_prefix": admin["passwordHash"][:20], "seller_api_key": seller_key}
         facts = {
@@ -183,6 +194,7 @@ class Provisioner:
             "learner_ref": named["jordan"]["customerRef"],
             "northwind": f"Northwind Pottery ({north})",
             "sellers": len(sellers),
+            "pin_tracking": named["pin_shipment"]["trackingNumber"],
         }
         return data, targets, secrets_, {"facts": facts, "couch": couch_docs}
 
@@ -200,7 +212,8 @@ class Provisioner:
         order = ["roles", "categories", "stores", "products", "users", "addresses", "inventory", "affiliates",
                  "orders", "order_items", "reviews", "coupons", "gift_cards", "licenses", "support_tickets",
                  "saved_searches", "report_configs", "audit_logs", "commissions", "payouts", "notifications",
-                 "pickups", "repair_cases", "billing_profiles", "invoices"]
+                 "pickups", "repair_cases", "billing_profiles", "invoices",
+                 "partners", "shipments", "fulfilment_queue", "routing_rules"]
         for coll in order:
             docs = data.get(coll) or []
             if docs:

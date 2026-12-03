@@ -65,6 +65,15 @@ LABS: dict[str, LabSpec] = {s.id: s for s in [
     LabSpec("REST-07", "One batch, many guesses", "mongodb", "/developers", "api.v2.coupons.validate", "target_documents_returned"),
     LabSpec("REST-08", "The cursor knows too much", "couchdb", "/developers", "api.v2.seller.payouts", "target_documents_returned"),
     LabSpec("REST-09", "Behind the public docs", "mongodb", "/developers", "api.v2.licences.verify", "target_documents_returned"),
+    # SOAP: the partner fulfilment service, /soap/FulfilmentService (SOAP 1.1 and 1.2)
+    LabSpec("SOAP-01", "Every partner's shipments", "mongodb", "/developers", "soap.shipments.find", "target_documents_returned"),
+    LabSpec("SOAP-02", "The ops account's token", "mongodb", "/developers", "soap.auth", "target_documents_returned"),
+    LabSpec("SOAP-03", "The old tracking action", "mongodb", "/developers", "soap.shipments.track", "target_documents_returned"),
+    LabSpec("SOAP-04", "Brand feed past the filter", "redis", "/developers", "soap.brandfeed", "target_documents_returned"),
+    LabSpec("SOAP-05", "A routing rule for later", "mongodb", "/developers", "soap.picklist", "target_documents_returned"),
+    LabSpec("SOAP-06", "Report stages", "mongodb", "/developers", "soap.report", "target_documents_returned"),
+    LabSpec("SOAP-07", "The delivery PIN", "mongodb", "/developers", "soap.delivery.confirm", "target_documents_returned"),
+    LabSpec("SOAP-08", "Settlements over SOAP 1.2", "couchdb", "/developers", "soap.settlements", "target_documents_returned"),
 ]}
 
 LAB_IDS = list(LABS)

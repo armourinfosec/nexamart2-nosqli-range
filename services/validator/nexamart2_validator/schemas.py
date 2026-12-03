@@ -150,6 +150,8 @@ INDEXES = {
     "login_codes": [IndexModel([("expiresAt", ASCENDING)], expireAfterSeconds=0), IndexModel([("email", ASCENDING), ("used", ASCENDING)])],
     "notifications": [IndexModel([("userId", ASCENDING), ("createdAt", DESCENDING)])],
     "outbound_mail": [IndexModel([("to", ASCENDING), ("sentAt", DESCENDING)])],
+    "shipments": [IndexModel([("trackingNumber", ASCENDING)], unique=True), IndexModel([("carrier", ASCENDING)])],
+    "partners": [IndexModel([("username", ASCENDING)], unique=True)],
 }
 
 

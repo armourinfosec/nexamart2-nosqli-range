@@ -10,6 +10,7 @@ function fakeDb(result = null) {
     aggregate: (pipeline, opts) => { calls.push({ name, op: 'aggregate', pipeline, opts }); return cursor([]); },
     findOneAndUpdate: async (filter, update, opts) => { calls.push({ name, op: 'findOneAndUpdate', filter, update, opts }); return result; },
     updateOne: async (filter, update) => { calls.push({ name, op: 'updateOne', filter, update }); return {}; },
+    insertOne: async (doc) => { calls.push({ name, op: 'insertOne', doc }); return { insertedId: doc._id }; },
     distinct: async () => ['Aurion', 'Lumen & Oak'],
   });
   return { collection, calls };

@@ -2,7 +2,7 @@
 {% block content %}
 <h1>NexaMart2 for developers</h1>
 <p class="muted">Build on the same services as our website and apps: the catalogue, click &amp; collect, repairs, business
-  invoicing and the Seller Hub.</p>
+  invoicing and the Seller Hub, and, for partners, the fulfilment service.</p>
 
 <section class="panel dev-api" id="rest">
   <h2>App API (REST)</h2>
@@ -16,5 +16,23 @@
   <p>Try it:</p>
   <pre class="dev-code">curl 'https://www.nexamart2.example/api/v2/products?category=kitchen'
 curl -b 'nexamart2_sid=…' 'https://www.nexamart2.example/api/v2/me/pickups'</pre>
+</section>
+
+<section class="panel dev-api" id="soap">
+  <h2>Partner fulfilment service (SOAP)</h2>
+  <p>For carriers, warehouses and fulfilled-by-NexaMart2 sellers: shipments and tracking, delivery confirmation, pick
+    lists and routing rules, carrier reports, brand feeds and seller settlements.</p>
+  <dl class="dev-facts">
+    <dt>Address</dt><dd><code>/soap/FulfilmentService</code> on this site (SOAP 1.1 and SOAP 1.2)</dd>
+    <dt>Reference</dt><dd><a href="/soap/FulfilmentService?wsdl">WSDL 1.1</a> (<code>/soap/FulfilmentService?wsdl</code>)</dd>
+    <dt>Signing in</dt><dd>A WS-Security <code>UsernameToken</code> (PasswordText) in the SOAP Header of every request.
+      Partner accounts are issued by partner onboarding.</dd>
+    <dt>Bindings</dt><dd>SOAP 1.1: <code>text/xml</code> with a <code>SOAPAction</code> header. SOAP 1.2:
+      <code>application/soap+xml; action="…"</code>.</dd>
+  </dl>
+  <p>Try it:</p>
+  <pre class="dev-code">curl -H 'Content-Type: text/xml; charset=utf-8' \
+  -H 'SOAPAction: "urn:nexamart2:fulfilment:2019#TrackShipment"' \
+  --data-binary @track-shipment.xml 'https://www.nexamart2.example/soap/FulfilmentService'</pre>
 </section>
 {% endblock %}

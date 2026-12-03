@@ -722,3 +722,73 @@ def waitlists() -> list[tuple[str, dict]]:
             "id": f"W-{70000 + n * 11:06d}", "sku": INVITE_ONLY_WAITLIST, "position": pos, "name": name,
             "company": company, "email": email, "tier": "invitation", "joined": f"2026-11-{pos + 2:02d}"}))
     return rows
+
+
+# SOAP partner service (SOAP labs) ------------------------------------------------------------------------------------
+CARRIERS = {"SWIFT": "Swiftship Couriers", "PWING": "ParcelWing", "NBF": "Northbound Freight", "KAD": "Key Accounts Courier Desk"}
+PARTNER_PASSWORDS = {"swiftship": "Swiftship-2026", "copperleaf-erp": "Copperleaf-ERP-2026"}  # learner accounts
+
+
+def soap_data(data: dict, named: dict) -> dict:
+    """Partner accounts, shipments, the fulfilment queue and routing rules. Reads `data`/`named`, never changes them.
+    Passwords of the partner accounts the learner does not own, and the delivery PIN of the target shipment, are
+    placeholders here: the provisioner sets random ones per reset."""
+    rng = random.Random(SEED + 41)
+    out: dict[str, list] = {"partners": [], "shipments": [], "fulfilment_queue": [], "routing_rules": []}
+    users = {u["_id"]: u for u in data["users"]}
+
+    def partner(username, name, carrier, role, password=None, **extra):
+        doc = {"_id": _oid(rng), "username": username, "name": name, "carrierCode": carrier, "role": role,
+               "wsPassword": password or "unset", "active": True, **extra}
+        out["partners"].append(doc)
+        named["partner:" + username] = doc
+        return doc
+
+    partner("swiftship", "Swiftship Couriers", "SWIFT", "carrier", PARTNER_PASSWORDS["swiftship"])
+    partner("parcelwing", "ParcelWing", "PWING", "carrier")
+    partner("northbound", "Northbound Freight", "NBF", "carrier")
+    partner("keydesk", "Key Accounts Courier Desk", "KAD", "carrier")
+    partner("nm2-ops", "NexaMart2 Fulfilment Operations", "OPS", "ops")
+    partner("copperleaf-erp", "Copperleaf Home (ERP integration)", None, "seller", PARTNER_PASSWORDS["copperleaf-erp"],
+            sellerId="S-1043")
+
+    status_of = {"processing": "label printed", "shipped": "in transit", "delivered": "delivered", "cancelled": "returned"}
+    margaret, jordan = named["margaret"]["_id"], named["jordan"]["_id"]
+    eligible = [o for o in data["orders"] if o["channel"] != "store"]
+    margaret_orders = [o for o in eligible if o["customerId"] == margaret]
+    jordan_orders = [o for o in eligible if o["customerId"] == jordan][-3:]
+    pool = [o for o in eligible if o["customerId"] not in (margaret, jordan)]
+    chosen = jordan_orders + margaret_orders[:-1] + rng.sample(pool, 140)
+
+    def shipment(o, carrier, status=None, value=None):
+        cust = users[o["customerId"]]
+        doc = {"_id": _oid(rng), "trackingNumber": o["fulfilment"]["tracking"], "orderNumber": o["orderNumber"],
+               "carrier": carrier, "status": status or status_of[o["status"]],
+               "recipient": {"name": o["billing"]["name"], "region": cust["region"], "city": cust["city"]},
+               "shippedOn": (o["placedAt"] + timedelta(days=1)).strftime("%Y-%m-%d"),
+               "valueCents": value or o["totals"]["totalCents"], "delivery": {"pin": f"{rng.randrange(10 ** 6):06d}"}}
+        out["shipments"].append(doc)
+        return doc
+
+    for o in chosen:
+        cust = users[o["customerId"]]
+        carrier = "KAD" if cust["region"] == "KEY" else ("SWIFT" if o["customerId"] == jordan
+                                                          else rng.choices(["SWIFT", "PWING", "NBF"], [45, 30, 25])[0])
+        shipment(o, carrier)
+    # Margaret's latest order goes out with Swiftship today: high value, delivered against her PIN (SOAP-07).
+    named["pin_shipment"] = shipment(margaret_orders[-1], "SWIFT", status="out for delivery", value=1849000)
+    named["jordan_shipment"] = out["shipments"][0]
+
+    processing = [o for o in data["orders"] if o["status"] == "processing" and o["channel"] != "store"]
+    key_orders = [o for o in data["orders"] if users[o["customerId"]]["region"] == "KEY"][-6:]
+    for n, o in enumerate(rng.sample(processing, 34) + key_orders):
+        cust = users[o["customerId"]]
+        key = cust["region"] == "KEY"
+        out["fulfilment_queue"].append({
+            "_id": _oid(rng), "orderNumber": o["orderNumber"], "carrier": "SWIFT" if key or n % 2 == 0 else rng.choice(["PWING", "NBF"]),
+            "region": cust["region"], "dock": rng.randrange(1, 7), "customerName": o["billing"]["name"],
+            "company": cust.get("company"), "items": list(o["itemNames"]), "valueCents": o["totals"]["totalCents"],
+            "priority": "key account" if key else "standard"})
+    out["routing_rules"].append({"_id": _oid(rng), "partnerId": named["partner:swiftship"]["_id"], "name": "West coast parcels",
+                                 "match": {"region": "NA-West"}, "dock": 3, "createdAt": datetime(2026, 9, 2, tzinfo=timezone.utc)})
+    return out
