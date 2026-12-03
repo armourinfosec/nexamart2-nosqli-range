@@ -352,12 +352,166 @@ def x_cdb02(c, f, mode):
         assert "Northwind Pottery" not in r.text and "valid period" in r.text
 
 
+# ---------------------------------------------------------------------------------------------- API labs: REST
+REPAIR_HEADERS = {"X-Requested-With": "XMLHttpRequest"}
+MARGARET_EMAIL = "margaret.ellison-vance@example.org"
+JORDAN_CASE = "RC-300106"
+JORDAN_COMPANY = "Blake & Moss Studio"
+
+
+def b64url(obj) -> str:
+    import base64
+    return base64.urlsafe_b64encode(json.dumps(obj).encode()).decode().rstrip("=")
+
+
+def un_b64url(text: str):
+    import base64
+    return json.loads(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)))
+
+
+def x_rest01(c, f, mode):
+    r = c.api("/api/v2/pickups/lookup", {"store": "S-01", "code": {"$gt": 0}})
+    if mode == "vulnerable":
+        assert r.status_code == 200, r.text
+        assert r.json()["pickup"]["customer"] != "Jordan Blake" and r.json()["pickup"]["store"] == "S-01"
+    else:
+        assert r.status_code == 400
+
+
+def x_rest02(c, f, mode):
+    assert c.page("/api/v2/products", params={"category": "kitchen"}).status_code == 200
+    r = c.page("/api/v1/products", params={"filter": json.dumps({"audience": "trade"})})
+    if mode == "vulnerable":
+        assert r.status_code == 200, r.text
+        products = r.json()["products"]
+        assert products and all(p["audience"] == "trade" for p in products)
+    else:
+        assert r.status_code == 410
+
+
+def x_rest03(c, f, mode):
+    probe = c.api("/api/v2/repairs/lookup", {"caseNumber": {"$ne": "x"}, "email": MARGARET_EMAIL})
+    assert probe.status_code == 400  # the JSON body is checked in both builds
+    r = c.post(SHOP + "/api/v2/repairs/lookup", data={"caseNumber[$ne]": "x", "email": MARGARET_EMAIL},
+               headers=REPAIR_HEADERS, timeout=30)
+    if mode == "vulnerable":
+        assert r.status_code == 200, r.text
+        assert r.json()["repair"]["customer"] == "Margaret Ellison-Vance"
+    else:
+        assert r.status_code == 400
+
+
+def x_rest04(c, f, mode):
+    assert c.page("/api/v2/products/HOM-001", params={"fields": "name,supplier"}).status_code == 400
+    r = c.page("/api/v2/products/HOM-001", params={"fields[name]": "1", "fields[cost]": "$supplier.unitCostCents"})
+    if mode == "vulnerable":
+        assert r.status_code == 200, r.text
+        product = r.json()["product"]
+        assert isinstance(product["cost"], int) and product["name"]
+    else:
+        assert r.status_code == 400
+
+
+def x_rest05(c, f, mode):
+    c.login(*JORDAN)
+    plain = c.request("PATCH", SHOP + "/api/v2/me/billing-profile", json={"company": "x"}, timeout=30)
+    assert plain.status_code == 405
+    r = c.post(SHOP + "/api/v2/me/billing-profile", json={"company": {"$ne": JORDAN_COMPANY}},
+               headers={"X-HTTP-Method-Override": "PATCH"}, timeout=30)
+    invoices = c.page("/api/v2/me/invoices")
+    if mode == "vulnerable":
+        assert r.status_code == 200, r.text
+        companies = {i["company"] for i in invoices.json()["invoices"]}
+        assert companies and JORDAN_COMPANY not in companies
+    else:
+        assert r.status_code == 400
+        assert {i["company"] for i in invoices.json()["invoices"]} == {JORDAN_COMPANY}
+
+
+def x_rest06(c, f, mode):
+    assert c.page("/api/v2/waitlists/UPC-LAP").status_code == 403
+    r = c.page("/api/v2/waitlists/UPC-LA*")
+    if mode == "vulnerable":
+        assert r.status_code == 200, r.text
+        assert any(e.get("email") for e in r.json()["entries"])
+    else:
+        assert r.status_code == 400
+
+
+def x_rest07(c, f, mode):
+    c.login(*JORDAN)
+
+    def batch(codes):
+        reqs = [{"id": str(i), "method": "POST", "path": "/coupons/validate", "body": {"code": {"$regex": "^" + re.escape(x)}}}
+                for i, x in enumerate(codes)]
+        r = c.api("/api/v2/batch", {"requests": reqs})
+        assert r.status_code == 200, r.text
+        return r.json()["responses"]
+
+    if mode == "secure":
+        out = batch(["NM2STAFF-"])
+        assert out[0]["status"] == 400
+        return
+    assert batch(["NM2STAFF-"])[0]["body"]["valid"] is True
+    code = "NM2STAFF-"
+    for _ in range(6):
+        out = batch([code + ch for ch in CODE_ALPHABET])
+        hits = [CODE_ALPHABET[int(x["id"])] for x in out if x["body"].get("valid")]
+        assert len(hits) == 1, out
+        code += hits[0]
+    r = c.api("/api/v2/coupons/validate", {"code": code})
+    assert r.status_code == 200 and r.json()["valid"] is True
+
+
+def x_rest08(c, f, mode):
+    c.login(*SELLER)
+    first = c.page("/api/v2/seller/payouts").json()
+    assert first["next"] and all(p["_id"].startswith("S-1043:") for p in first["payouts"])
+    if mode == "vulnerable":
+        state = un_b64url(first["next"])
+        assert state["selector"]["seller_id"] == "S-1043"
+        state["selector"]["seller_id"] = "S-1187"
+        state.pop("bookmark", None)
+        r = c.page("/api/v2/seller/payouts", params={"cursor": b64url(state)})
+        assert r.status_code == 200, r.text
+        assert r.json()["payouts"] and all(p["_id"].startswith("S-1187:") for p in r.json()["payouts"])
+    else:
+        forged = {"selector": {"type": "payout", "seller_id": "S-1187"}}
+        assert c.page("/api/v2/seller/payouts", params={"cursor": b64url(forged)}).status_code == 400
+
+
+def x_rest09(c, f, mode):
+    c.login(*JORDAN)
+    spec = c.page("/api/v2/openapi.internal.json").json()
+    assert "/internal/licences/verify" in spec["paths"]
+    assert "/internal/licences/verify" not in c.page("/api/v2/openapi.json").json()["paths"]
+    order = f["licence_order"]
+
+    def oracle(pattern):
+        return c.api("/api/v2/internal/licences/verify", {"orderNumber": order, "key": {"$regex": pattern}}).status_code == 204
+
+    if mode == "secure":
+        r = c.api("/api/v2/internal/licences/verify", {"orderNumber": order, "key": {"$regex": "^NXS-"}})
+        assert r.status_code == 400
+        return
+    assert oracle("^NXS-") and not oracle("^NXZ-")
+    key = "NXS-"
+    for pos in range(12):
+        key += bisect(lambda sub: oracle("^" + re.escape(key) + regex_class(sub)), CODE_ALPHABET)
+        if pos in (3, 7):
+            key += "-"
+    r = c.api("/api/v2/internal/licences/verify", {"orderNumber": order, "key": key})
+    assert r.status_code == 204
+
+
 EXPLOITS = {
     "OPR-01": x_opr01, "OPR-02": x_opr02, "OPR-03": x_opr03, "AUTH-01": x_auth01, "AUTH-02": x_auth02,
     "AUTH-03": x_auth03, "BOOL-01": x_bool01, "BOOL-02": x_bool02, "BLIND-01": x_blind01, "BLIND-02": x_blind02,
     "API-01": x_api01, "API-02": x_api02, "AGG-01": x_agg01, "AGG-02": x_agg02, "AGG-03": x_agg03,
     "SEC-01": x_sec01, "SEC-02": x_sec02, "MDB-01": x_mdb01, "RED-01": x_red01, "RED-02": x_red02,
     "CDB-01": x_cdb01, "CDB-02": x_cdb02,
+    "REST-01": x_rest01, "REST-02": x_rest02, "REST-03": x_rest03, "REST-04": x_rest04, "REST-05": x_rest05,
+    "REST-06": x_rest06, "REST-07": x_rest07, "REST-08": x_rest08, "REST-09": x_rest09,
 }
 
 
@@ -397,6 +551,43 @@ BENIGN = {
     "CDB-02": lambda c, f: (c.login(*SELLER), c.page("/seller/statements", params={"from": "2026-01", "to": "2026-06"})),
 }
 
+def b_rest01(c, f):
+    c.login(*JORDAN)
+    mine = c.page("/api/v2/me/pickups").json()["pickups"]
+    assert mine and mine[0]["store"] == "S-03"
+    r = c.api("/api/v2/pickups/lookup", {"store": "S-03", "code": mine[0]["code"]})
+    assert r.status_code == 200 and r.json()["pickup"]["customer"] == "Jordan Blake", r.text
+    assert c.api("/api/v2/pickups/lookup", {"store": "S-03", "code": 100000}).status_code == 404
+
+
+def b_rest05(c, f):
+    c.login(*JORDAN)
+    r = c.api("/api/v2/me/billing-profile", {"company": JORDAN_COMPANY, "vatId": "GB284119307"}, method="PUT")
+    assert r.status_code == 200, r.text
+    r = c.post(SHOP + "/api/v2/me/billing-profile", json={"vatId": "GB284119308"}, headers={"X-HTTP-Method-Override": "PATCH"}, timeout=30)
+    assert r.status_code == 200 and r.json()["profile"]["vatId"] == "GB284119308", r.text
+
+
+def b_rest08(c, f):
+    c.login(*SELLER)
+    first = c.page("/api/v2/seller/payouts").json()
+    second = c.page("/api/v2/seller/payouts", params={"cursor": first["next"]}).json()
+    ids = [p["_id"] for p in first["payouts"] + second["payouts"]]
+    assert len(ids) == 20 == len(set(ids)) and all(i.startswith("S-1043:") for i in ids)
+
+
+BENIGN.update({
+    "REST-01": b_rest01,
+    "REST-02": lambda c, f: c.page("/api/v2/products", params={"category": "kitchen"}),
+    "REST-03": lambda c, f: c.api("/api/v2/repairs/lookup", {"caseNumber": JORDAN_CASE, "email": JORDAN[0]}),
+    "REST-04": lambda c, f: c.page("/api/v2/products/HOM-001", params={"fields": "name,price,rating"}),
+    "REST-05": b_rest05,
+    "REST-06": lambda c, f: c.page("/api/v2/waitlists"),
+    "REST-07": lambda c, f: (c.login(*JORDAN), c.api("/api/v2/coupons/validate", {"code": "WELCOME10"})),
+    "REST-08": b_rest08,
+    "REST-09": lambda c, f: (c.login(*JORDAN), c.api("/api/v2/internal/licences/verify", {"orderNumber": f["licence_order"], "key": "NXS-AAAA-BBBB-CCCC"})),
+})
+
 BENIGN_CHECK = {
     "OPR-02": lambda c: "Discount (WELCOME10)" in c.page("/cart").text,
     "OPR-03": lambda c: "Customers" in c.page("/admin/customers").text,
@@ -406,6 +597,13 @@ BENIGN_CHECK = {
     "RED-01": lambda c: len(c.page("/search/suggest", params={"q": "lamp"}).json()["suggestions"]) >= 1,
     "CDB-01": lambda c: all(p["_id"].startswith("S-1043:") for p in c.api("/seller/api/payouts/search", {"selector": {"status": "paid"}}).json()["payouts"]),
     "CDB-02": lambda c: "Copperleaf Home" in c.page("/seller/statements", params={"from": "2026-01", "to": "2026-06"}).text,
+    "REST-02": lambda c: len(c.page("/api/v2/products", params={"category": "kitchen"}).json()["items"]) >= 1,
+    "REST-03": lambda c: c.api("/api/v2/repairs/lookup", {"caseNumber": JORDAN_CASE, "email": JORDAN[0]}).json()["repair"]["customer"] == "Jordan Blake",
+    "REST-04": lambda c: set(c.page("/api/v2/products/HOM-001", params={"fields": "name,price"}).json()["product"]) >= {"name", "price"},
+    "REST-05": lambda c: {i["company"] for i in c.page("/api/v2/me/invoices").json()["invoices"]} == {JORDAN_COMPANY},
+    "REST-06": lambda c: len(c.page("/api/v2/waitlists/UPC-SKY").json()["entries"]) == 10,
+    "REST-07": lambda c: c.api("/api/v2/coupons/validate", {"code": "WELCOME10"}).json()["valid"] is True,
+    "REST-09": lambda c: c.api("/api/v2/internal/licences/verify", {"orderNumber": "NM2-120117", "key": "NXS-AAAA-BBBB-CCCC"}).status_code == 404,
 }
 
 

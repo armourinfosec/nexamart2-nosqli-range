@@ -16,6 +16,8 @@ LAB_IDS = (
     "OPR-01", "OPR-02", "OPR-03", "AUTH-01", "AUTH-02", "AUTH-03", "BOOL-01", "BOOL-02", "BLIND-01", "BLIND-02",
     "API-01", "API-02", "AGG-01", "AGG-02", "AGG-03", "SEC-01", "SEC-02", "MDB-01", "RED-01", "RED-02",
     "CDB-01", "CDB-02",
+    # API labs (templates/api-labs.md)
+    "REST-01", "REST-02", "REST-03", "REST-04", "REST-05", "REST-06", "REST-07", "REST-08", "REST-09",
 )
 
 CATEGORIES = {
@@ -27,7 +29,12 @@ CATEGORIES = {
     "aggregation": "Aggregation pipeline injection",
     "second-order": "Second-order injection",
     "engine": "Database-specific behaviour",
+    # API labs: the category is the API; `technique` names one of the categories above.
+    "rest-api": "REST API",
 }
+TECHNIQUES = ("operator", "auth", "boolean", "blind", "json-api", "aggregation", "second-order", "engine")
+API_CATEGORIES = {"rest-api": "rest", "soap-api": "soap", "graphql-api": "graphql"}
+API_TYPES = {"rest": "REST", "soap": "SOAP", "graphql": "GraphQL"}
 DIFFICULTIES = ("Beginner", "Intermediate", "Advanced")
 ENGINES = {"mongodb": "MongoDB", "redis": "Redis", "couchdb": "CouchDB"}
 PRIMARY_CWE = "CWE-943"
@@ -146,6 +153,17 @@ def validate_manifest(data, source: str, folder: str | None = None) -> None:
     scope = data["reset"].get("scope", [])
     if not isinstance(scope, list):
         fail("reset.scope must be a list")
+    api = API_CATEGORIES.get(data["category"])
+    if api:
+        if data.get("technique") not in TECHNIQUES:
+            fail(f"an API lab needs 'technique', one of {', '.join(TECHNIQUES)} (got '{data.get('technique')}')")
+        if data.get("api") != api:
+            fail(f"'api' must be '{api}' for category {data['category']} (got '{data.get('api')}')")
+        entry = data.get("api_entry")
+        if not isinstance(entry, str) or not entry.strip():
+            fail("an API lab needs 'api_entry' (its base URL, WSDL or GraphQL endpoint)")
+    elif any(k in data for k in ("technique", "api", "api_entry")):
+        fail("'technique', 'api' and 'api_entry' belong to API labs only")
 
 
 def fill_placeholders(value, facts):
@@ -190,6 +208,17 @@ class Lab:
         return ENGINES[self.data["engine"]]
 
     @property
+    def technique_label(self) -> str | None:
+        """API labs: the technique, shown as a second category badge after the API category."""
+        technique = self.data.get("technique")
+        return CATEGORIES[technique] if technique else None
+
+    @property
+    def api_label(self) -> str | None:
+        api = self.data.get("api")
+        return f"{API_TYPES[api]} API" if api else None
+
+    @property
     def related_cwes(self) -> list[str]:
         return list(self.data["cwe"].get("related", []))
 
@@ -214,6 +243,7 @@ class Lab:
         app = self.data["application"]
         parts = [self.data["id"], self.data["title"], self.data["summary"], app["route"], app["feature"],
                  app["vulnerable_parameter"], app["query_context"], self.category_label, self.engine_label,
+                 self.technique_label or "", self.api_label or "",
                  self.data["engine_version"], self.data["cwe"]["primary"], *self.related_cwes, self.data["difficulty"]]
         return " ".join(str(p) for p in parts).lower()
 

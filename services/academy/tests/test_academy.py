@@ -179,6 +179,50 @@ def test_catalog_lists_every_lab_with_badges(client):
     assert 'b-preparing' not in html  # the preview reports every lab ready
 
 
+def test_api_labs_show_api_category_then_technique_and_their_entry_point(client):
+    from nexamart2_academy.catalog import API_CATEGORIES, CATEGORIES
+    api_labs = [lab for lab in CATALOG.labs if lab.data.get("api")]
+    assert api_labs and all(lab.category in API_CATEGORIES for lab in api_labs)
+    assert [lab.id for lab in CATALOG.labs][-len(api_labs):] == [lab.id for lab in api_labs]  # after the others
+    html = client.get("/").get_data(as_text=True)
+    for key, label in CATEGORIES.items():
+        n = sum(lab.category == key for lab in CATALOG.labs)
+        assert f'value="{key}">{label} ({n})</button>' in html
+    for lab in api_labs:
+        card = html[html.index(f'<span class="lab-num">{lab.id}</span>'):]
+        card = card[:card.index("</a>")]
+        assert (f'<span class="badge b-cat">{lab.category_label}</span>\n'
+                f'        <span class="badge b-cat">{lab.technique_label}</span>') in card
+        page = client.get(f"/labs/{lab.id}").get_data(as_text=True)
+        assert f"<dt>API</dt><dd>{lab.api_label}</dd>" in page and f"<code>{lab.api_entry}</code>" in page
+        assert f'<span class="badge b-cat">{lab.technique_label}</span>' in page
+
+
+@pytest.mark.parametrize("change,expected", [
+    (lambda d: d.pop("technique"), "technique"),
+    (lambda d: d.update(technique="rest-api"), "technique"),
+    (lambda d: d.update(api="graphql"), "'api'"),
+    (lambda d: d.pop("api_entry"), "api_entry"),
+])
+def test_broken_api_manifest_is_rejected(tmp_path, change, expected):
+    lab = next(lab for lab in CATALOG.labs if lab.data.get("api"))
+    data = yaml.safe_load(lab.path.read_text(encoding="utf-8"))
+    change(data)
+    path = _write_lab(tmp_path / "labs", data["id"], data)
+    with pytest.raises(ManifestError) as err:
+        load_labs(tmp_path / "labs")
+    assert str(path) in str(err.value) and expected in str(err.value)
+
+
+def test_api_fields_belong_to_api_labs_only(tmp_path):
+    data = _good_manifest()
+    data["technique"] = "operator"
+    path = _write_lab(tmp_path / "labs", data["id"], data)
+    with pytest.raises(ManifestError) as err:
+        load_labs(tmp_path / "labs")
+    assert str(path) in str(err.value) and "API labs only" in str(err.value)
+
+
 def test_catalog_server_side_filter_fallback(client):
     lab = CATALOG.labs[0]
     other_engine = next(e for e in ("mongodb", "redis", "couchdb") if e != lab.engine)
@@ -611,7 +655,7 @@ def test_addresses_are_loopback_by_default(client):
 
 
 @pytest.mark.parametrize("path", ["/", "/progress", "/accounts", "/mailbox", "/environment", "/labs/BOOL-01",
-                                  "/labs/OPR-01"])
+                                  "/labs/OPR-01", "/labs/REST-01"])
 def test_links_follow_the_published_address(lan_client, path):
     response = lan_client.get(path)
     html = response.get_data(as_text=True)

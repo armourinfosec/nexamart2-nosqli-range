@@ -18,9 +18,14 @@ def manifests():
     return {p.parent.name: yaml.safe_load(p.read_text()) for p in sorted(LABS_DIR.glob("*/lab-manifest.yaml"))}
 
 
-def test_22_manifests_match_the_validator_registry():
+ORIGINAL = 22  # the labs before the API labs; their mix must not change
+API_SPLIT = {"rest": {"Beginner": 3, "Intermediate": 3, "Advanced": 3}}  # templates/api-labs.md
+TECHNIQUES = {"operator", "auth", "boolean", "blind", "json-api", "aggregation", "second-order", "engine"}
+
+
+def test_manifests_match_the_validator_registry():
     m = manifests()
-    assert sorted(m) == sorted(LAB_IDS) and len(m) == 22
+    assert sorted(m) == sorted(LAB_IDS) and len(m) == ORIGINAL + sum(sum(s.values()) for s in API_SPLIT.values())
     for lab_id, doc in m.items():
         assert doc["id"] == lab_id
         assert doc["title"] == LABS[lab_id].title
@@ -31,14 +36,34 @@ def test_22_manifests_match_the_validator_registry():
 
 def test_difficulty_engine_and_cwe_mix():
     m = manifests().values()
-    assert sorted(d["difficulty"] for d in m).count("Beginner") == 5
-    assert [d["difficulty"] for d in m].count("Intermediate") == 10
-    assert [d["difficulty"] for d in m].count("Advanced") == 7
-    assert [d["engine"] for d in m].count("mongodb") == 18
+    original = [d for d in m if "api" not in d]
+    assert len(original) == ORIGINAL
+    assert [d["difficulty"] for d in original].count("Beginner") == 5
+    assert [d["difficulty"] for d in original].count("Intermediate") == 10
+    assert [d["difficulty"] for d in original].count("Advanced") == 7
+    assert [d["engine"] for d in original].count("mongodb") == 18
     for d in m:
         assert d["cwe"]["primary"] == "CWE-943"
         assert "CWE-89" not in (d["cwe"].get("related") or [])
         assert len(d["hints"]) >= 3
+
+
+def test_api_labs_follow_the_split_and_name_their_technique():
+    m = manifests()
+    api = {k: d for k, d in m.items() if "api" in d}
+    for kind, split in API_SPLIT.items():
+        labs = [d for d in api.values() if d["api"] == kind]
+        assert {lvl: [d["difficulty"] for d in labs].count(lvl) for lvl in split} == split, kind
+    prefix = {"rest": "REST", "soap": "SOAP", "graphql": "GQL"}
+    after = max(d["order"] for d in m.values() if "api" not in d)
+    ranks = {"rest": 0, "soap": 1, "graphql": 2}
+    ordered = sorted(api.values(), key=lambda d: d["order"])
+    assert [d["order"] for d in ordered] == list(range(after + 1, after + 1 + len(ordered)))
+    levels = ["Beginner", "Intermediate", "Advanced"]
+    assert ordered == sorted(ordered, key=lambda d: (ranks[d["api"]], levels.index(d["difficulty"]), d["id"]))
+    for lab_id, d in api.items():
+        assert lab_id.startswith(prefix[d["api"]] + "-") and d["category"] == f"{d['api']}-api"
+        assert d["technique"] in TECHNIQUES and d["api_entry"].strip()
 
 
 def test_regression_tests_named_in_manifests_exist():

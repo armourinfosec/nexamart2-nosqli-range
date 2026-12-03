@@ -116,8 +116,8 @@ def test_rules_never_look_at_input_text():
     assert not keys & {"payload", "input", "inputs", "body", "query", "q", "text", "raw"}, keys
 
 
-def test_registry_has_22_labs_with_known_rules():
-    assert len(LAB_IDS) == 22
+def test_registry_has_31_labs_with_known_rules():
+    assert len(LAB_IDS) == 31
     for spec in LABS.values():
         assert spec.rule in rules.RULES
         assert spec.engine in ("mongodb", "redis", "couchdb")

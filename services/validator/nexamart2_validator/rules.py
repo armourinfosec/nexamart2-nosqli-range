@@ -22,6 +22,15 @@ TARGET_SETS = {
     "RED-01": ("upcoming", "Instant search on Redis returned unreleased (upcoming) products."),
     "CDB-01": ("northwind_docs", "The payout search returned Northwind Pottery's payouts to another seller."),
     "CDB-02": ("northwind_docs", "The statements page showed Northwind Pottery's settlement statements to another seller."),
+    # API labs
+    "REST-01": ("foreign_pickups", "The click & collect API handed out another customer's pickup."),
+    "REST-02": ("trade", "The retired v1 catalogue API returned trade-only products."),
+    "REST-03": ("margaret_cases", "The repair lookup API returned Margaret Ellison-Vance's repair case."),
+    "REST-05": ("foreign_invoices", "The invoices API returned invoices billed to other companies."),
+    "REST-06": ("invitation_waitlist", "The waitlist API listed the invitation-only waitlist's guests."),
+    "REST-07": ("staff_coupon", "The coupon check confirmed the internal staff coupon's exact code for a customer."),
+    "REST-08": ("northwind_docs", "The payouts API returned Northwind Pottery's payouts to another seller."),
+    "REST-09": ("licence", "The licence check confirmed the exact key of Kestrel Analytics' licence (order {licence_order})."),
 }
 
 
@@ -55,7 +64,9 @@ def target_documents_returned(spec: LabSpec, obs: dict, st: dict, db, engines) -
             return None
     if spec.id == "API-02" and actor_id == st["targets"]["dalia"]:
         return None
-    if spec.id in ("CDB-01", "CDB-02") and actor.get("sellerId") == "S-1187":
+    if spec.id in ("CDB-01", "CDB-02", "REST-08") and actor.get("sellerId") == "S-1187":
+        return None
+    if spec.id == "REST-09" and actor_id == st["targets"]["kestrel"]:
         return None
     if spec.id == "MDB-01" and actor.get("kind") not in ("seller", "api-key"):
         return None
@@ -132,6 +143,16 @@ def hidden_fields_exposed(spec: LabSpec, obs: dict, st: dict, db, engines) -> st
     return None
 
 
+def cost_exposed(spec: LabSpec, obs: dict, st: dict, db, engines) -> str | None:
+    """The shop found a product's supplier unit cost among the values it sent (under any name)."""
+    if "supplier.unitCostCents" not in set(obs.get("fields") or []):
+        return None
+    hit = _ids(st["targets"]["products"]) & _ids(obs.get("ids"))
+    if hit:
+        return "The product API sent a product's supplier unit cost, which it never shows to customers."
+    return None
+
+
 def foreign_collection_returned(spec: LabSpec, obs: dict, st: dict, db, engines) -> str | None:
     if st["targets"]["admin"] in _ids(obs.get("ids")):
         return "The analytics response contained the administrator's document from the users collection."
@@ -158,7 +179,7 @@ def reservation_while_sold_out(spec: LabSpec, obs: dict, st: dict, db, engines) 
 
 RULES = {f.__name__: f for f in (target_documents_returned, session_created, order_paid_with, license_activated,
                                  payout_exceeds_earned, hidden_fields_exposed, foreign_collection_returned,
-                                 reservation_while_sold_out)}
+                                 reservation_while_sold_out, cost_exposed)}
 
 
 def evaluate(spec: LabSpec, obs: dict, st: dict, db, engines=None) -> str | None:

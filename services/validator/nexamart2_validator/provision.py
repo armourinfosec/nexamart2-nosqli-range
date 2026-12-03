@@ -145,6 +145,9 @@ class Provisioner:
         sellers = seed.sellers()
         north = "S-1187"
         couch_docs = seed.sellerhub_docs()
+        api = seed.api_data(data, named)  # new collections only; the base data above is not changed
+        data.update(api)
+        waitlists = seed.waitlists()
         targets = {
             "admin": str(admin["_id"]), "admin_hash": admin["passwordHash"],
             "target_order": str(target_order["_id"]), "target_order_owner": str(target_order["customerId"]),
@@ -164,6 +167,12 @@ class Provisioner:
             "northwind_docs": [d["_id"] for d in couch_docs if d["seller_id"] == north and d["type"] in ("payout", "statement")],
             "learner": str(named["jordan"]["_id"]), "learner_ref": named["jordan"]["customerRef"],
             "seller_user": str(named["seller"]["_id"]),
+            # API labs
+            "foreign_pickups": [str(p["_id"]) for p in api["pickups"] if p["_id"] != named["jordan_pickup"]["_id"]],
+            "margaret_cases": [str(c["_id"]) for c in api["repair_cases"] if c["customerId"] == named["margaret"]["_id"]],
+            "foreign_invoices": [str(i["_id"]) for i in api["invoices"] if i["company"] != seed.JORDAN_COMPANY],
+            "invitation_waitlist": [w["id"] for _, w in waitlists if w["tier"] == "invitation"],
+            "products": [str(p["_id"]) for p in products],
         }
         secrets_ = {"admin_password_hash_prefix": admin["passwordHash"][:20], "seller_api_key": seller_key}
         facts = {
@@ -190,7 +199,8 @@ class Provisioner:
         schemas.create_collections(db)
         order = ["roles", "categories", "stores", "products", "users", "addresses", "inventory", "affiliates",
                  "orders", "order_items", "reviews", "coupons", "gift_cards", "licenses", "support_tickets",
-                 "saved_searches", "report_configs", "audit_logs", "commissions", "payouts", "notifications"]
+                 "saved_searches", "report_configs", "audit_logs", "commissions", "payouts", "notifications",
+                 "pickups", "repair_cases", "billing_profiles", "invoices"]
         for coll in order:
             docs = data.get(coll) or []
             if docs:
@@ -269,6 +279,9 @@ end)
                                          "limit": 1, "opens": "2026-11-28T00:00:00Z"})
         pipe.hset(f"{ns}:reservations:AX2-LTD", mapping={ref: 1 for ref in rng_refs})
         pipe.hset(f"{ns}:reservations:AX2-MILK", mapping={ref: 1 for ref in rng_refs[:6]})
+        if lab in ("REST-06", LIVE):  # product waitlists: the live store and this lab's namespace only
+            for suffix, fields in seed.waitlists():
+                pipe.hset(f"nm2:{key}:{suffix}", mapping=fields)
         pipe.execute()
         conn = conn or {"ns": ns, "user": f"drops_{key}", "password": secrets.token_urlsafe(18),
                         "secureUser": f"drops_{key}_s", "securePassword": secrets.token_urlsafe(18)}

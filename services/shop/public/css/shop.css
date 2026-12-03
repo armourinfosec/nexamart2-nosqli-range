@@ -141,3 +141,8 @@ body.bo { background: #f4f2f5; }
   .strip nav { display: none; } .searchbar select { display: none; } .searchbar input { border-radius: 999px 0 0 999px; }
   .account { gap: 10px; font-size: 14px; } h1 { font-size: 1.45rem; } .hero h1 { font-size: 1.6rem; }
 }
+/* Developers page */
+.dev-api { margin: 18px 0; } .dev-api h2 { margin-top: 0; }
+.dev-facts { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; margin: 10px 0 14px; }
+.dev-facts dt { font-weight: 600; } .dev-facts dd { margin: 0; }
+.dev-code { background: #1f1a24; color: #f4eef7; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 13px; }

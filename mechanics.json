@@ -54,43 +54,43 @@
   {
    "name": "lab count",
    "group": "labs",
-   "value": 22,
+   "value": 31,
    "source": "labs/*/lab-manifest.yaml"
   },
   {
    "name": "MongoDB labs",
    "group": "labs",
-   "value": 18,
+   "value": 25,
    "source": "manifests engine"
   },
   {
    "name": "Redis labs",
    "group": "labs",
-   "value": 2,
+   "value": 3,
    "source": "manifests engine"
   },
   {
    "name": "CouchDB labs",
    "group": "labs",
-   "value": 2,
+   "value": 3,
    "source": "manifests engine"
   },
   {
    "name": "beginner labs",
    "group": "labs",
-   "value": 5,
+   "value": 8,
    "source": "manifests difficulty"
   },
   {
    "name": "intermediate labs",
    "group": "labs",
-   "value": 10,
+   "value": 13,
    "source": "manifests difficulty"
   },
   {
    "name": "advanced labs",
    "group": "labs",
-   "value": 7,
+   "value": 10,
    "source": "manifests difficulty"
   },
   {
@@ -321,20 +321,20 @@
   {
    "name": "end-to-end lab tests",
    "group": "tests",
-   "value": 88,
-   "source": "tests/e2e/test_labs.py (88 passed)"
+   "value": 124,
+   "source": "tests/e2e/test_labs.py (124 passed)"
   },
   {
    "name": "shop unit tests",
    "group": "tests",
-   "value": 27,
+   "value": 37,
    "source": "services/shop/test/*.test.js"
   },
   {
    "name": "academy unit tests",
    "group": "tests",
-   "value": 150,
-   "source": "services/academy/tests/test_academy.py (150 passed, 0 skipped)"
+   "value": 184,
+   "source": "services/academy/tests/test_academy.py (184 passed, 0 skipped)"
   },
   {
    "name": "launcher tests",
@@ -363,8 +363,8 @@
   {
    "name": "whole test run",
    "group": "tests",
-   "value": 356,
-   "source": "./nexamart2 test: TOTAL: 356 passed, 0 failed, 0 skipped"
+   "value": 437,
+   "source": "./nexamart2 test: TOTAL: 437 passed, 0 failed, 0 skipped"
   },
   {
    "name": "validator unit tests",
@@ -375,8 +375,8 @@
   {
    "name": "all end-to-end tests",
    "group": "tests",
-   "value": 129,
-   "source": "tests/e2e (129 passed in the full ./nexamart2 test run)"
+   "value": 166,
+   "source": "tests/e2e (166 passed in the full ./nexamart2 test run)"
   }
  ]
 }

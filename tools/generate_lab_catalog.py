@@ -17,7 +17,14 @@ CATEGORIES = {
     "boolean": "Boolean-based injection (4.3)", "blind": "Blind injection (4.4)", "json-api": "Injection in JSON APIs (4.5)",
     "aggregation": "Aggregation pipeline injection (4.6)", "second-order": "Second-order injection (4.7)",
     "engine": "Database-specific behaviour (4.8)",
+    "rest-api": "REST API (API labs)", "soap-api": "SOAP API (API labs)", "graphql-api": "GraphQL API (API labs)",
 }
+API_TYPES = {"rest": "REST", "soap": "SOAP", "graphql": "GraphQL"}
+
+
+def category(d) -> str:
+    label = CATEGORIES[d["category"]].split(" (")[0]
+    return f"{label} · {CATEGORIES[d['technique']].split(' (')[0]}" if d.get("technique") else label
 ENGINES = {"mongodb": "MongoDB", "redis": "Redis", "couchdb": "CouchDB"}
 
 
@@ -37,7 +44,7 @@ def render() -> str:
     for d in labs:
         a = d["application"]
         cwe = ", ".join([d["cwe"]["primary"], *d["cwe"].get("related", [])])
-        out.append(f"| {d['id']} | {cell(d['title'])} | {CATEGORIES[d['category']].split(' (')[0]} | {d['difficulty']} | "
+        out.append(f"| {d['id']} | {cell(d['title'])} | {category(d)} | {d['difficulty']} | "
                    f"{ENGINES[d['engine']]} | `{cell(a['route'])}` | {cell(a['vulnerable_parameter'])} | {cwe} |")
     for cat, label in CATEGORIES.items():
         group = [d for d in labs if d["category"] == cat]
@@ -50,6 +57,8 @@ def render() -> str:
                     f"{d['summary']}", "",
                     f"- **Level:** {d['difficulty']} · **Engine:** {d['engine_version']} · **CWE:** "
                     f"{', '.join([d['cwe']['primary'], *d['cwe'].get('related', [])])}",
+                    *([f"- **API:** {API_TYPES[d['api']]} · **Entry point:** {d['api_entry']} · **Technique:** "
+                        f"{CATEGORIES[d['technique']].split(' (')[0]}"] if d.get("api") else []),
                     f"- **Route:** `{a['route']}` · **Vulnerable input:** {a['vulnerable_parameter']}",
                     f"- **Query context:** {a['query_context']}",
                     f"- **Objective:** {d['objective']}",

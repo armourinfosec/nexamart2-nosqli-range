@@ -23,6 +23,7 @@
     {% if running %}<span class="badge b-active">Running</span>{% endif %}
     {% if preparing %}<span class="badge b-preparing">Preparing</span>{% endif %}
     <span class="badge b-cat">{{ lab.category_label }}</span>
+    {% if lab.technique_label %}<span class="badge b-cat">{{ lab.technique_label }}</span>{% endif %}
     <span class="badge b-{{ lab.difficulty | lower }}">{{ lab.difficulty }}</span>
     <span class="badge b-cwe">{{ lab.cwe.primary }}</span>
     {% for cwe in lab.related_cwes %}<span class="badge b-cwe">{{ cwe }}</span>{% endfor %}
@@ -42,6 +43,8 @@
     <section class="card card-pad">
       <h2>Lab details</h2>
       <dl class="facts">
+        {% if lab.api_label %}<dt>API</dt><dd>{{ lab.api_label }}</dd>
+        <dt>Entry point</dt><dd><code>{{ lab.api_entry | on_shop }}</code></dd>{% endif %}
         <dt>Application route</dt><dd><code>{{ lab.application.route }}</code></dd>
         <dt>Feature</dt><dd>{{ lab.application.feature }}</dd>
         <dt>Vulnerable input</dt><dd><code>{{ lab.application.vulnerable_parameter }}</code>{% if lab.application.other_parameters %} <span class="muted">(also sent: {% for p in lab.application.other_parameters %}<code>{{ p }}</code>{{ ', ' if not loop.last }}{% endfor %})</span>{% endif %}</dd>

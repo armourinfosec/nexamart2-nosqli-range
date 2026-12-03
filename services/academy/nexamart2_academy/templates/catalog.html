@@ -81,6 +81,7 @@
       <p>{{ c.summary | inline }}</p>
       <div class="meta">
         <span class="badge b-cat">{{ lab.category_label }}</span>
+        {% if lab.technique_label %}<span class="badge b-cat">{{ lab.technique_label }}</span>{% endif %}
         <span class="badge b-{{ lab.difficulty | lower }}">{{ lab.difficulty }}</span>
         <span class="badge b-cwe">{{ lab.cwe.primary }}</span>
         <span class="badge b-cat">{{ lab.engine_label }}</span>

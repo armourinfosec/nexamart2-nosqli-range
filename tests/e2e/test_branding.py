@@ -13,7 +13,8 @@ FORBIDDEN = re.compile(r"armour|infosec|training|vulnerab|academy|exploit|inject
 TOKENS = re.compile(r'(name="csrf-token" content|name="_csrf" value)="[^"]*"')
 PAGES = ["/", "/products", "/products/aurora-x2-espresso-machine-ax2-esp", "/search", "/deals", "/giftcards", "/orders/track",
          "/account/login", "/account/register", "/account/recover", "/account/reset", "/drops/aurora-x2-launch", "/support",
-         "/partners", "/admin/login", "/store/pos", "/cart", "/no-such-page"]
+         "/partners", "/admin/login", "/store/pos", "/cart", "/no-such-page", "/developers", "/api/v2/openapi.json",
+         "/api/v2/openapi.internal.json"]
 
 
 @pytest.mark.parametrize("build", ["vulnerable", "secure"])

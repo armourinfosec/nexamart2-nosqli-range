@@ -9,7 +9,7 @@ Every lab instance and the live store get the same NexaMart2 data, generated det
 | Database | Account | Contents |
 |---|---|---|
 | `nm2_live` | `shop_live` (`readWrite` on it) | The live store (no lab bound) |
-| `nm2_lab_<lab>` × 22 (for example `nm2_lab_opr01`) | `lab_<lab>` (`readWrite` on it), new password per reset | One full copy of NexaMart2 per lab instance |
+| `nm2_lab_<lab>` × 31 (for example `nm2_lab_opr01`) | `lab_<lab>` (`readWrite` on it), new password per reset | One full copy of NexaMart2 per lab instance |
 | `nm2_lab_agg03` | also `lab_agg03_analytics` (custom role: `find` on `orders`, `order_items`, `products`) | Used by the patched build's analytics |
 | `nm2_training` | validator only | `lab_state`, `progress`, `activity` (capped), `observations` (capped), `tickets` (TTL), `meta` |
 
@@ -38,6 +38,9 @@ Every lab instance and the live store get the same NexaMart2 data, generated det
 | `sessions` | `userId`, `kind`, `createdVia`, `generation`, `csrf`, `cart`, `data`, `expiresAt` | none (written by the shop's own machinery) | TTL on `expiresAt` |
 | `login_codes` | `email`, `userId`, `code` (shipped build) or `codeHash` (patched build), `attempts`, `used`, `expiresAt` | none | TTL; `{email, used}` |
 | `notifications`, `outbound_mail` | saved-search alerts; mail sent by the shop | none | `{userId, createdAt}`; `{to, sentAt}` |
+| `pickups` (API labs) | click & collect: `code` (six-digit integer), `storeId`, `orderNumber`, `customerId`, `customerName`, `items`, `status` | none | none |
+| `repair_cases` (API labs) | `caseNumber` (`RC-` + 6 digits), `customerId`, `emailLower`, `customerName`, `company`, `product`, `status`, `notes` | none | none |
+| `billing_profiles`, `invoices` (API labs) | business billing: `userId`, `company`, `vatId`, `invoiceEmail`; invoices `number`, `company`, `orderNumber`, `totalCents` | none (REST-05 stores what its old handler is sent) | none |
 
 "Strict, closed" means every field is typed and any unknown field is refused. "Typed" means required fields and
 types, with extra fields allowed. All validators use `validationLevel: "strict"` and `validationAction: "error"`.
@@ -77,13 +80,13 @@ account password. The academy shows the learner only their own values (for examp
 | Server | Keys | Users |
 |---|---|---|
 | `redis-search` | `nm2:prod:<sku>` hashes (`name`, `brand`, `category`, `status`, `audience`, `price`, `slug`, `id`) for 171 non-archived products; index `nm2:idx:catalog` (`name TEXT WEIGHT 5`, `brand`/`category`/`status`/`audience TAG`, `price NUMERIC SORTABLE`); `nm2:seeded` | `validator` (admin), `shop_search` (read and search only) |
-| `redis-drops` | per instance `nm2:<lab>:drop:aurora-x2-launch:` `stock:AX2-LTD` (0, sold out), `stock:AX2-MILK` (25), `reservations:<sku>` hashes (40 seeded customers), `meta`; function library `nm2drops`; `nm2:drops:seeded` | `validator` (admin), `drops_<lab>` (shipped build), `drops_<lab>_s` (patched build, `FCALL` only) |
+| `redis-drops` | per instance `nm2:<lab>:drop:aurora-x2-launch:` `stock:AX2-LTD` (0, sold out), `stock:AX2-MILK` (25), `reservations:<sku>` hashes (40 seeded customers), `meta`; product waitlists `nm2:<lab>:wl:<sku>:<nnn>` hashes (live store and REST-06 only; `UPC-LAP` is invitation-only); function library `nm2drops`; `nm2:drops:seeded` | `validator` (admin), `drops_<lab>` (shipped build), `drops_<lab>_s` (patched build, `FCALL` only) |
 
 Neither Redis server persists data; the validator rebuilds both after a restart.
 
 ## CouchDB (Seller Hub)
 
-Partitioned databases `nm2_sellerhub_live`, `nm2_sellerhub_cdb01` and `nm2_sellerhub_cdb02`, partitioned by seller
+Partitioned databases `nm2_sellerhub_live` and one per CouchDB lab (`nm2_sellerhub_cdb01`, `_cdb02`, `_rest08`), partitioned by seller
 id (document ids `S-1043:…`). Each holds 990 documents for 30 sellers: a `seller` profile, 12 monthly `statement`
 documents (`gross`, `fees`, `net`, `orders`) and 20 `payout` documents (`amount`, `bank_last4`, `status`,
 `reference`) per seller. Design documents:

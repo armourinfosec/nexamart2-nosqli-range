@@ -24,4 +24,13 @@ module.exports = {
   'RED-02': require('./red02-reserve'),
   'CDB-01': require('./cdb01-payouts'),
   'CDB-02': require('./cdb02-statements'),
+  'REST-01': require('./rest01-pickup-code'),
+  'REST-02': require('./rest02-v1-catalogue'),
+  'REST-03': require('./rest03-repair-lookup'),
+  'REST-04': require('./rest04-field-selection'),
+  'REST-05': require('./rest05-billing-override'),
+  'REST-06': require('./rest06-waitlist-glob'),
+  'REST-07': require('./rest07-coupon-validate'),
+  'REST-08': require('./rest08-payout-cursor'),
+  'REST-09': require('./rest09-licence-verify'),
 };

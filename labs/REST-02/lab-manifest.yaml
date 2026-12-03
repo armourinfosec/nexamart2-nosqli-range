@@ -1,0 +1,79 @@
+# REST-02: The v1 catalogue is still live. Lab data for the NoSQLi Range academy.
+id: REST-02
+order: 24
+title: The v1 catalogue is still live
+category: rest-api
+technique: json-api
+api: rest
+api_entry: http://127.0.0.1:8680/api/v2 (and the retired /api/v1)
+difficulty: Beginner
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related: [CWE-1059]
+summary: API v2 takes typed catalogue parameters, but the "retired" v1 still answers and takes a JSON filter.
+scenario: >-
+  The app API v2 browses the catalogue with typed parameters (category, brand, page) and only ever shows published
+  products for consumers. Its OpenAPI document says that v1 was retired in June 2025. Trade-only products (packs and
+  equipment for businesses) are not meant to appear in the consumer catalogue.
+objective: Make the product API list trade-only products.
+application:
+  feature: Catalogue API, version 1
+  route: GET /api/v1/products
+  vulnerable_parameter: filter (JSON object in the query string)
+  other_parameters: []
+  query_context: Client JSON filter spread after the server's keys (status, audience)
+  start: /developers
+query:
+  vulnerable: |-
+    db.products.find({ status: "published", audience: "trade" }).sort({ "rating.count": -1 }).limit(50)
+  secure: |-
+    410 Gone: "API v1 was retired on 2025-06-30. Use /api/v2/products."
+learning_objectives:
+  - Look for older versions of an API beside the current one.
+  - Recognise a client-built JSON filter merged over server-side keys.
+prerequisites:
+  - API-01 helps.
+accounts:
+  - {username: (none), password: (none), role: Guest visitor}
+completion:
+  rule: target_documents_returned
+  condition: The product API returned trade-only products.
+  evidence: The shop reports the ids of the products it returned; the validator compares them with the trade-only products.
+reset:
+  procedure: Rebuilds nm2_lab_rest02. Your progress is kept.
+  scope: [mongodb]
+secure_implementation:
+  reference: services/shop/src/features/api.js (region NM2:REST-02 secure, v1Products)
+  summary: Every /api/v1 route answers 410 Gone; /api/v2 takes typed parameters and builds the filter on the server.
+code:
+  region: NM2:REST-02
+  vulnerable: services/shop/src/vulnerable/rest02-v1-catalogue.js
+  secure: services/shop/src/features/api.js
+source_to_sink:
+  - "Source: filter, a JSON text in the query string of GET /api/v1/products."
+  - "Sink: db.products.find({ status: 'published', audience: 'consumer', ...JSON.parse(filter) })."
+  - "Observed: the products in the JSON response."
+root_cause: An old API version with an old design (client-built filters) was never switched off, and its filter can overwrite the server's keys.
+remediation:
+  - Switch retired API versions off (410 Gone) and keep an inventory of what is still deployed.
+  - Never merge a client object into a query; take typed parameters and put scope keys last, compared with $eq.
+hints:
+  - Read the version history in /api/v2/openapi.json.
+  - Replace v2 with v1 in a working request and look at the error message.
+  - The v1 app sent its search as a JSON object named filter.
+solution:
+  walkthrough:
+    - text: 'In the browser where you launched the lab, open the developer tools and copy the Cookie header of any NexaMart2 request into a shell variable. The nexamart2_lab cookie sends your requests to this lab:'
+      code: |-
+        C='nexamart2_lab=…; nexamart2_build=vulnerable'
+    - text: 'The current API: typed parameters only.'
+      code: |-
+        curl -s 'http://127.0.0.1:8680/api/v2/products?category=kitchen'
+    - text: 'v1 still answers. It takes a JSON filter, which is spread after status and audience:'
+      code: |-
+        curl -s -G 'http://127.0.0.1:8680/api/v1/products' -H "Cookie: $C" --data-urlencode 'filter={"audience":"trade"}'
+    - text: The trade-only products come back and the lab is solved. In the secure build every /api/v1 route answers 410 Gone.
+database_notes: In a JavaScript object literal the last duplicate key wins, so the client's audience replaces the server's.
+regression_test: tests/e2e/test_labs.py::test_exploit[REST-02-vulnerable]

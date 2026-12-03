@@ -58,6 +58,8 @@ app.use(context.middleware());
 app.use('/api/customers/search', express.text({ type: '*/*', limit: '16kb' }), require('./features/verify'));
 app.use(express.json({ limit: '100kb', strict: true }));
 app.use(express.urlencoded({ extended: true, limit: '32kb', parameterLimit: 200 }));
+// The app API (/api/v1, /api/v2, the Developers page) has its own rule for bodies that are not JSON (features/api.js).
+app.use(require('./features/api'));
 app.use(context.csrf);
 
 // ------------------------------------------------------------------ launch and leave a lab instance

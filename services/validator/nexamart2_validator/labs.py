@@ -28,7 +28,8 @@ class LabSpec:
 
     @property
     def couch_db(self) -> str | None:
-        return f"nm2_sellerhub_{self.key}" if self.id.startswith("CDB-") else None
+        """CouchDB labs get their own Seller Hub database; the others read the live one."""
+        return f"nm2_sellerhub_{self.key}" if self.engine == "couchdb" else None
 
 
 LABS: dict[str, LabSpec] = {s.id: s for s in [
@@ -54,6 +55,16 @@ LABS: dict[str, LabSpec] = {s.id: s for s in [
     LabSpec("RED-02", "Midnight drop", "redis", "/drops/aurora-x2-launch", "drops.reserve", "reservation_while_sold_out"),
     LabSpec("CDB-01", "Everyone's payouts", "couchdb", "/seller/payouts", "seller.payouts.search", "target_documents_returned"),
     LabSpec("CDB-02", "Statements by period", "couchdb", "/seller/statements", "seller.statements", "target_documents_returned"),
+    # API labs (templates/api-labs.md): REST on /api/v2 (and the retired /api/v1)
+    LabSpec("REST-01", "Click & collect by code", "mongodb", "/developers", "api.v2.pickups", "target_documents_returned"),
+    LabSpec("REST-02", "The v1 catalogue is still live", "mongodb", "/developers", "api.v1.products", "target_documents_returned"),
+    LabSpec("REST-03", "Same endpoint, form body", "mongodb", "/developers", "api.v2.repairs", "target_documents_returned"),
+    LabSpec("REST-04", "Choose your fields", "mongodb", "/developers", "api.v2.product", "cost_exposed"),
+    LabSpec("REST-05", "Invoices by company name", "mongodb", "/developers", "api.v2.invoices", "target_documents_returned"),
+    LabSpec("REST-06", "The waitlist path", "redis", "/developers", "api.v2.waitlists", "target_documents_returned"),
+    LabSpec("REST-07", "One batch, many guesses", "mongodb", "/developers", "api.v2.coupons.validate", "target_documents_returned"),
+    LabSpec("REST-08", "The cursor knows too much", "couchdb", "/developers", "api.v2.seller.payouts", "target_documents_returned"),
+    LabSpec("REST-09", "Behind the public docs", "mongodb", "/developers", "api.v2.licences.verify", "target_documents_returned"),
 ]}
 
 LAB_IDS = list(LABS)

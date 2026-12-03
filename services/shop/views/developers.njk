@@ -1,0 +1,20 @@
+{% extends "layout.njk" %}
+{% block content %}
+<h1>NexaMart2 for developers</h1>
+<p class="muted">Build on the same services as our website and apps: the catalogue, click &amp; collect, repairs, business
+  invoicing and the Seller Hub.</p>
+
+<section class="panel dev-api" id="rest">
+  <h2>App API (REST)</h2>
+  <dl class="dev-facts">
+    <dt>Base URL</dt><dd><code>/api/v2</code> on this site</dd>
+    <dt>Reference</dt><dd><a href="/api/v2/openapi.json">OpenAPI 3.1 document</a> (<code>/api/v2/openapi.json</code>)</dd>
+    <dt>Signing in</dt><dd>Sign in on the website or in the app; the API uses the same session cookie (<code>nexamart2_sid</code>).</dd>
+    <dt>Bodies</dt><dd>JSON. Requests without a JSON body also send <code>X-Requested-With</code>.</dd>
+    <dt>Allowances</dt><dd>Coupon checks: 20 a minute per account. <code>POST /api/v2/batch</code> runs up to 50 calls at once.</dd>
+  </dl>
+  <p>Try it:</p>
+  <pre class="dev-code">curl 'https://www.nexamart2.example/api/v2/products?category=kitchen'
+curl -b 'nexamart2_sid=…' 'https://www.nexamart2.example/api/v2/me/pickups'</pre>
+</section>
+{% endblock %}

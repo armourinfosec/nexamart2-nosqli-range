@@ -16,7 +16,7 @@ Environment page shows each engine's health.
 
 ## MongoDB restarts, or "Too many open files"
 
-Twenty-three databases (22 labs and the live store), each with about 26 collections and their indexes, are several
+Thirty-two databases (31 labs and the live store), each with about 26 collections and their indexes, are several
 thousand WiredTiger files. The compose file therefore gives mongod `ulimits nofile 64000`, 1536 MB of memory, a
 0.25 GB WiredTiger cache and a faster sweep of idle file handles. If you changed these, put them back. With the
 default file limit mongod aborted during index creation ("WT_PANIC … Too many open files"). Check
@@ -24,7 +24,7 @@ default file limit mongod aborted during index creation ("WT_PANIC … Too many 
 
 ## A lab card stays on "Preparing"
 
-The validator prepares the 22 lab databases in the background after the first start (about a minute). It also
+The validator prepares the 31 lab databases in the background after the first start (about a minute). It also
 re-provisions, every 30 seconds, any instance left in `error` or stuck in `preparing` for more than two minutes,
 for example after an engine restart. If a lab still does not become ready, run `./nexamart2 reset <LAB-ID>` and
 read `./nexamart2 logs validator`.

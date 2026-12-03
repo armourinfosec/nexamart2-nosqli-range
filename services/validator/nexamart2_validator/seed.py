@@ -613,3 +613,112 @@ def search_rows(products: list[dict]) -> list[tuple[str, dict]]:
                                 "status": p["status"], "audience": p["audience"], "price": p["priceCents"] / 100,
                                 "slug": p["slug"], "id": str(p["_id"])}))
     return rows
+
+
+# API data (REST, SOAP and GraphQL labs) -------------------------------------------------------------------------------
+# Built from the base dataset with its own random generator, into collections the base dataset does not have, so
+# everything above stays byte-identical (fingerprint()).
+JORDAN_COMPANY = "Blake & Moss Studio"
+INVITE_ONLY_WAITLIST = "UPC-LAP"
+PUBLIC_WAITLISTS = ("UPC-LNT", "UPC-SKY", "UPC-HLO")
+REPAIR_PRODUCTS = ["Wavecrest ceiling speakers (8)", "Aurora X2 Espresso Machine", "Lapis 13 Ultrabook", "Optiq 35mm lens",
+                   "Halo Smart Speaker", "Ergo Desk Pro", "Pulse Rower", "Trailpeak 2P Tent", "Commercial Burr Grinder K10"]
+REPAIR_STATUS = ["received", "diagnosing", "awaiting parts", "repaired, ready to ship", "closed"]
+
+
+def api_data(data: dict, named: dict) -> dict:
+    """New collections for the API labs. Reads `data` and `named`, never changes them."""
+    rng = random.Random(SEED + 31)
+    out: dict[str, list] = {"pickups": [], "repair_cases": [], "billing_profiles": [], "invoices": []}
+    users = {u["_id"]: u for u in data["users"]}
+    learners = {named[k]["_id"] for k in ("jordan", "seller", "affiliate")}
+    jordan = named["jordan"]
+    public_stores = ["S-01", "S-02", "S-03", "S-04", "S-05"]
+
+    # ---------------------------------------------------------------- click & collect (REST-01)
+    recent = [o for o in data["orders"] if o["status"] == "processing" and o["channel"] in ("web", "mobile")]
+    codes: set[int] = set()
+
+    def pickup_code() -> int:
+        c = rng.randrange(100000, 1000000)
+        while c in codes:
+            c = rng.randrange(100000, 1000000)
+        codes.add(c)
+        return c
+
+    mine = next(o for o in reversed(data["orders"]) if o["customerId"] == jordan["_id"])
+    for o in [mine] + [o for o in recent if o["customerId"] not in learners][:36]:
+        cust = users[o["customerId"]]
+        store = "S-03" if o is mine else rng.choice(public_stores)
+        out["pickups"].append({
+            "_id": _oid(rng), "code": pickup_code(), "storeId": store, "orderNumber": o["orderNumber"],
+            "customerId": o["customerId"], "customerName": f"{cust['name']['first']} {cust['name']['last']}",
+            "items": list(o["itemNames"]), "status": "ready",
+            "readyAt": datetime(2026, 11, 28, 9, tzinfo=timezone.utc) + timedelta(minutes=rng.randrange(4000)),
+        })
+    named["jordan_pickup"] = out["pickups"][0]
+
+    # ---------------------------------------------------------------- repair cases (REST-03)
+    customers = [u for u in data["users"] if u["type"] == "customer" and u["_id"] not in learners]
+    owners = [jordan, named["margaret"], named["margaret"]] + rng.sample(customers, 28)
+    for n, cust in enumerate(owners):
+        margaret = cust is named["margaret"]
+        product = "Wavecrest ceiling speakers (8), conference floor 4" if margaret and n == 1 else \
+            "Lapis 13 Ultrabook, board room" if margaret else rng.choice(REPAIR_PRODUCTS)
+        out["repair_cases"].append({
+            "_id": _oid(rng), "caseNumber": f"RC-{300100 + n * 7 + rng.randrange(0, 7):06d}", "customerId": cust["_id"],
+            "email": cust["email"], "emailLower": cust["emailLower"],
+            "customerName": f"{cust['name']['first']} {cust['name']['last']}", "company": cust.get("company"),
+            "product": product, "status": rng.choice(REPAIR_STATUS),
+            "notes": "Key account: collect from site, loan unit supplied." if margaret else "Customer drop-off at store.",
+            "createdAt": _day(rng),
+        })
+    named["jordan_case"] = out["repair_cases"][0]
+
+    # ---------------------------------------------------------------- billing profiles and invoices (REST-05)
+    companies = [u for u in data["users"] if u["type"] == "customer" and u.get("company")]
+    out["billing_profiles"].append({"_id": _oid(rng), "userId": jordan["_id"], "company": JORDAN_COMPANY,
+                                    "vatId": "GB284119307", "invoiceEmail": jordan["email"]})
+    for u in companies:
+        out["billing_profiles"].append({"_id": _oid(rng), "userId": u["_id"], "company": u["company"],
+                                        "vatId": f"US{rng.randrange(10 ** 8, 10 ** 9)}", "invoiceEmail": u["email"]})
+    billed = {u["_id"]: u["company"] for u in companies}
+    jordan_orders = {o["_id"] for o in [o for o in data["orders"] if o["customerId"] == jordan["_id"]][:6]}
+    n = 0
+    for o in data["orders"]:
+        company = billed.get(o["customerId"]) or (JORDAN_COMPANY if o["_id"] in jordan_orders else None)
+        if not company:
+            continue
+        n += 1
+        out["invoices"].append({
+            "_id": _oid(rng), "number": f"INV-2026-{40000 + n * 3 + rng.randrange(3):05d}", "company": company,
+            "customerId": o["customerId"], "billingName": o["billing"]["name"], "orderNumber": o["orderNumber"],
+            "totalCents": o["totals"]["totalCents"], "issuedAt": o["placedAt"],
+        })
+    return out
+
+
+def waitlists() -> list[tuple[str, dict]]:
+    """Redis waitlist entries (REST-06): (key suffix, hash). The invitation-only list names its guests in full."""
+    rng = random.Random(SEED + 37)
+    rows = []
+    n = 0
+    for sku, size in ((PUBLIC_WAITLISTS[0], 12), (PUBLIC_WAITLISTS[1], 10), (PUBLIC_WAITLISTS[2], 8)):
+        for pos in range(1, size + 1):
+            n += 1
+            first, last = rng.choice(FIRST), rng.choice(LAST)
+            if sku == "UPC-SKY" and pos == 7:
+                first, last = "Jordan", "Blake"
+            rows.append((f"wl:{sku}:{pos:03d}", {"id": f"W-{70000 + n * 11:06d}", "sku": sku, "position": pos,
+                                                  "name": f"{first} {last[0]}.", "tier": "public",
+                                                  "joined": f"2026-{rng.randrange(9, 12):02d}-{rng.randrange(1, 29):02d}"}))
+    guests = [("Margaret Ellison-Vance", "Ellison-Vance Holdings"), ("Owen Hart", "Kestrel Analytics"),
+              ("Nadia Harbor", "Harbor & Finch Events"), ("Iris Calloway", "The Gadget Ledger (press)"),
+              ("Tobias Wren", "Meridian Clinics"), ("Selma Okoro", "Arcadia Schools")]
+    for pos, (name, company) in enumerate(guests, 1):
+        n += 1
+        email = name.lower().replace(" ", ".") + "@example.org"
+        rows.append((f"wl:{INVITE_ONLY_WAITLIST}:{pos:03d}", {
+            "id": f"W-{70000 + n * 11:06d}", "sku": INVITE_ONLY_WAITLIST, "position": pos, "name": name,
+            "company": company, "email": email, "tier": "invitation", "joined": f"2026-11-{pos + 2:02d}"}))
+    return rows
