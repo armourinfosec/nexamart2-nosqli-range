@@ -11,4 +11,4 @@ async function validateLabel(db, raNumber, labelCode, { maxTimeMS }) {
   return db.collection('return_labels').findOne({ raNumber, $where: `this.labelCode == '${labelCode}'` }, { maxTimeMS });
 }
 // #endregion
-module.exports = { validateLabel };
+module.exports = { validateLabel, usesServerSideJs: true };

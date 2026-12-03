@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const config = require('../config');
 const { vuln } = require('../dispatch');
 const { observe } = require('../observe');
+const { withJsSlot } = require('../jslimit');
 const X = require('../soap/xml');
 const W = require('../soap/wsdl-returns');
 const fulfilment = require('./soap');
@@ -55,6 +56,7 @@ function rethrow(e, message) {
   if (e instanceof X.SoapFault) throw e;
   if (e instanceof RangeError || e instanceof TypeError) throw fault('Client', e.message);
   if (e.name === 'MongoServerError') throw fault('Server', message);
+  if (e.status === 429) throw fault('Server', e.message);  // the JavaScript query limit (jslimit.js)
   if (e.status === 502) throw fault('Client', `The query could not be run: ${(e.couch && (e.couch.reason || e.couch.error)) || 'document store error'}.`);
   throw e;
 }
@@ -140,7 +142,7 @@ async function ValidateReturnLabel(req, partner, op) {
   const code = text(op, 'labelCode', { max: 160 });
   const v = vuln(req, 'SOAP-VH-02');
   try {
-    if (v) await v.validateLabel(req.db, ra, code, opts());
+    if (v) await withJsSlot(req, () => v.validateLabel(req.db, ra, code, opts()));
     else await validateLabel(req.db, ra, code);
   } catch (e) {
     rethrow(e, 'The label could not be validated.');

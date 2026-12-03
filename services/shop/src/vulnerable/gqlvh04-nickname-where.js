@@ -21,4 +21,4 @@ async function reviewStats(db, me, { maxTimeMS }) {
     helpfulVotes: rows.reduce((n, r) => n + (r.helpfulVotes || 0), 0) };
 }
 // #endregion
-module.exports = { setNickname, reviewStats };
+module.exports = { setNickname, reviewStats, usesServerSideJs: true };

@@ -47,3 +47,22 @@ test('vulnerable modules pass operator objects into the query unchanged (the del
   await V['MDB-01'].verifyBuyer(db, body, {});
   assert.equal(db.calls[4].filter.accountNumber._bsontype, 'BSONRegExp');
 });
+
+test('every vulnerable module that runs $where says so and runs inside the JavaScript query limit', () => {
+  const dir = path.join(root, 'src', 'vulnerable');
+  const fs = require('node:fs');
+  const features = fs.readdirSync(path.join(root, 'src', 'features')).filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(path.join(root, 'src', 'features', f), 'utf8')).join('\n');
+  const found = [];
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'index.js')) {
+    const mod = require(path.join(dir, file));
+    const runners = Object.entries(mod).filter(([, fn]) => typeof fn === 'function' && fn.toString().includes('$where'));
+    if (!runners.length) continue;
+    found.push(file);
+    assert.equal(mod.usesServerSideJs, true, `${file} runs $where: export usesServerSideJs: true`);
+    for (const [name] of runners) {
+      assert.match(features, new RegExp(`withJsSlot\\(req, \\(\\) => v\\.${name}\\(`), `${file}: call ${name} through withJsSlot`);
+    }
+  }
+  assert.ok(found.length >= 5, found.join(', '));
+});

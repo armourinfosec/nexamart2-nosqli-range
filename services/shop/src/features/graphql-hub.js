@@ -15,6 +15,7 @@ const { buildSchema, parse, validate, execute, specifiedRules, visit, valueFromA
 const config = require('../config');
 const { vuln } = require('../dispatch');
 const { observe } = require('../observe');
+const { withJsSlot } = require('../jslimit');
 const { createSession } = require('../context');
 const V = require('../validation');
 
@@ -470,7 +471,7 @@ const HUB_RESOLVERS = {
       const me = signedIn(req, 'customer');
       const v = vuln(req, 'GQL-VH-04');
       try {
-        return v ? await v.reviewStats(req.db, me, opts()) : await reviewStats(req.db, me);
+        return v ? (await withJsSlot(req, () => v.reviewStats(req.db, me, opts()))).value : await reviewStats(req.db, me);
       } catch (e) {
         if (mongoFailed(e)) throw fail('Your statistics could not be read.');
         throw e;
@@ -637,6 +638,7 @@ function format(e) {
     if (orig instanceof V.BadInput) message = orig.message;
     else if (orig instanceof TypeError && /^SafeFilter:/.test(orig.message)) message = e.message;
     else if (orig.name === 'MongoServerError' || orig.status === 502) message = 'The query could not be run.';
+    else if (orig.status === 429) message = orig.message;  // the JavaScript query limit (jslimit.js)
     else {
       console.error(`graphql hub: ${orig.name}`);
       message = 'Internal error.';
