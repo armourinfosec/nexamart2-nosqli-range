@@ -154,6 +154,8 @@ services:
       COUCHDB_ADMIN_PASSWORD: ${COUCHDB_ADMIN_PASSWORD:-nexamart2-local-couch-admin}
       SHOP_CONTROL_URLS: http://shop:3100,http://shop-secure:3100
       NEXAMART2_LABS_DIR: /srv/labs
+      # A reset builds a whole data set in a request thread; two malloc arenas let every thread reuse the same memory.
+      MALLOC_ARENA_MAX: "2"
     networks: [core, data]
     pids_limit: 64
     cpus: 0.5

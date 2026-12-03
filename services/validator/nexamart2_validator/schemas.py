@@ -152,6 +152,8 @@ INDEXES = {
     "outbound_mail": [IndexModel([("to", ASCENDING), ("sentAt", DESCENDING)])],
     "shipments": [IndexModel([("trackingNumber", ASCENDING)], unique=True), IndexModel([("carrier", ASCENDING)])],
     "partners": [IndexModel([("username", ASCENDING)], unique=True)],
+    "devices": [IndexModel([("userId", ASCENDING)])],
+    "price_lists": [IndexModel([("code", ASCENDING)], unique=True)],
 }
 
 

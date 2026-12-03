@@ -74,6 +74,15 @@ LABS: dict[str, LabSpec] = {s.id: s for s in [
     LabSpec("SOAP-06", "Report stages", "mongodb", "/developers", "soap.report", "target_documents_returned"),
     LabSpec("SOAP-07", "The delivery PIN", "mongodb", "/developers", "soap.delivery.confirm", "target_documents_returned"),
     LabSpec("SOAP-08", "Settlements over SOAP 1.2", "couchdb", "/developers", "soap.settlements", "target_documents_returned"),
+    # GraphQL: the marketplace API, /graphql (introspection on) and /graphql/app (the mobile app, introspection off)
+    LabSpec("GQL-01", "The hidden where argument", "mongodb", "/marketplace", "graphql.products", "target_documents_returned"),
+    LabSpec("GQL-02", "Draft listings", "couchdb", "/marketplace", "graphql.listings", "target_documents_returned"),
+    LabSpec("GQL-03", "Thirty guesses, one request", "mongodb", "/marketplace", "graphql.pricelist", "target_documents_returned"),
+    LabSpec("GQL-04", "Did you mean priceRange?", "redis", "/marketplace", "graphql.app.search", "target_documents_returned"),
+    LabSpec("GQL-05", "Signed in by device", "mongodb", "/marketplace", "session.created", "session_created"),
+    LabSpec("GQL-06", "A saved view for later", "couchdb", "/marketplace", "graphql.statementviews", "target_documents_returned"),
+    LabSpec("GQL-07", "Related products, unrelated data", "mongodb", "/marketplace", "graphql.product.related", "target_documents_returned"),
+    LabSpec("GQL-08", "Early access, one batch", "redis", "/marketplace", "graphql.earlyaccess", "target_documents_returned"),
 ]}
 
 LAB_IDS = list(LABS)

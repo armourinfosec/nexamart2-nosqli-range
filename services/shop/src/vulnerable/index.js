@@ -41,4 +41,12 @@ module.exports = {
   'SOAP-06': require('./soap06-report-stages'),
   'SOAP-07': require('./soap07-delivery-pin'),
   'SOAP-08': require('./soap08-settlements'),
+  'GQL-01': require('./gql01-products-where'),
+  'GQL-02': require('./gql02-listings'),
+  'GQL-03': require('./gql03-price-list'),
+  'GQL-04': require('./gql04-price-range'),
+  'GQL-05': require('./gql05-device-token'),
+  'GQL-06': require('./gql06-statement-views'),
+  'GQL-07': require('./gql07-related-lookup'),
+  'GQL-08': require('./gql08-early-access'),
 };

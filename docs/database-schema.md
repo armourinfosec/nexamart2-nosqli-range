@@ -9,7 +9,7 @@ Every lab instance and the live store get the same NexaMart2 data, generated det
 | Database | Account | Contents |
 |---|---|---|
 | `nm2_live` | `shop_live` (`readWrite` on it) | The live store (no lab bound) |
-| `nm2_lab_<lab>` × 39 (for example `nm2_lab_opr01`) | `lab_<lab>` (`readWrite` on it), new password per reset | One full copy of NexaMart2 per lab instance |
+| `nm2_lab_<lab>` × 47 (for example `nm2_lab_opr01`) | `lab_<lab>` (`readWrite` on it), new password per reset | One full copy of NexaMart2 per lab instance |
 | `nm2_lab_agg03` | also `lab_agg03_analytics` (custom role: `find` on `orders`, `order_items`, `products`) | Used by the patched build's analytics |
 | `nm2_training` | validator only | `lab_state`, `progress`, `activity` (capped), `observations` (capped), `tickets` (TTL), `meta` |
 
@@ -43,6 +43,9 @@ Every lab instance and the live store get the same NexaMart2 data, generated det
 | `billing_profiles`, `invoices` (API labs) | business billing: `userId`, `company`, `vatId`, `invoiceEmail`; invoices `number`, `company`, `orderNumber`, `totalCents` | none (REST-05 stores what its old handler is sent) | none |
 | `partners` (SOAP labs) | partner accounts of the SOAP service: `username`, `name`, `carrierCode` (`SWIFT`, `PWING`, `NBF`, `KAD`, `OPS`), `role` (`carrier`\|`ops`\|`seller`), `wsPassword` (UsernameToken PasswordText), `active`, `sellerId` | none | unique `username` |
 | `shipments` (SOAP labs) | `trackingNumber` (`1Z` + 10), `orderNumber`, `carrier`, `status`, `recipient{name, region, city}`, `shippedOn` (`YYYY-MM-DD`), `valueCents`, `delivery{pin}` (six digits) | none | unique `trackingNumber`; `carrier` |
+| `devices` (GraphQL labs) | registered app devices: `userId`, `deviceId`, `name`, `token` (`dt_` + 40 hex), `revoked`, `registeredAt` | none | `userId` |
+| `price_lists` (GraphQL labs) | trade price lists: `name`, `code` (`TPL-` + 6), `audience`, `discountPct`, `active` | none | unique `code` |
+| `statement_views` (GraphQL labs) | Seller Hub saved statement views: `userId`, `name`, `filter`, `createdAt` | none (GQL-06 stores what its old resolver is sent) | none |
 | `fulfilment_queue`, `routing_rules` (SOAP labs) | orders waiting at the warehouse: `orderNumber`, `carrier`, `region`, `dock`, `customerName`, `company`, `items`, `valueCents`, `priority`; rules `partnerId`, `name`, `match`, `dock`, `createdAt` | none (SOAP-05 stores what its old handler is sent) | none |
 
 "Strict, closed" means every field is typed and any unknown field is refused. "Typed" means required fields and
@@ -65,6 +68,7 @@ The probe shows that an aggregation `$out` into a validated collection is refuse
 | Audit log entries | 2,000 |
 | Affiliates / commissions / payouts | 20 / 398 / 70 |
 | Partner accounts / shipments / fulfilment queue / routing rules | 6 / 154 / 40 (11 key-account orders for Swiftship) / 1 |
+| Devices / trade price lists | 43 (Jordan's phone, the administrator's iPad and a revoked laptop) / 2 (one active) |
 
 Dates fall between 2026-03-01 and 2026-11-30. Named records the labs use: Jordan Blake (the learner, `C-104233`),
 Dalia Ferreira, Margaret Ellison-Vance (key account), Nadia Harbor of Harbor & Finch Events (corporate gift card),
@@ -78,7 +82,8 @@ and API key hash, the staff coupon code (`NM2STAFF-` + 6), the corporate gift ca
 mara.quinn's till PIN (6 digits, stored in plain text in the shipped data and as scrypt in `pinHash`), Margaret's
 account number, the seller API key (`nm2_sk_` + 32 hex, stored as SHA-256), the OPR-01 target order and every lab
 account password, the passwords of the partner accounts the learner does not own (`parcelwing`, `northbound`,
-`keydesk`, `nm2-ops`) and the delivery PIN of the parcel out for delivery (SOAP-07). The academy shows the learner
+`keydesk`, `nm2-ops`), the delivery PIN of the parcel out for delivery (SOAP-07), the administrator's device token
+(GQL-05), the trade price list code (GQL-03) and the launch early-access code (GQL-08, in Redis). The academy shows the learner
 only their own values (for example the seller API key).
 
 ## Redis
@@ -86,16 +91,17 @@ only their own values (for example the seller API key).
 | Server | Keys | Users |
 |---|---|---|
 | `redis-search` | `nm2:prod:<sku>` hashes (`name`, `brand`, `category`, `status`, `audience`, `price`, `slug`, `id`) for 171 non-archived products; index `nm2:idx:catalog` (`name TEXT WEIGHT 5`, `brand`/`category`/`status`/`audience TAG`, `price NUMERIC SORTABLE`); `nm2:seeded` | `validator` (admin), `shop_search` (read and search only) |
-| `redis-drops` | per instance `nm2:<lab>:drop:aurora-x2-launch:` `stock:AX2-LTD` (0, sold out), `stock:AX2-MILK` (25), `reservations:<sku>` hashes (40 seeded customers), `meta`; product waitlists `nm2:<lab>:wl:<sku>:<nnn>` hashes (live store and REST-06 only; `UPC-LAP` is invitation-only); function library `nm2drops`; `nm2:drops:seeded` | `validator` (admin), `drops_<lab>` (shipped build), `drops_<lab>_s` (patched build, `FCALL` only) |
+| `redis-drops` | per instance `nm2:<lab>:drop:aurora-x2-launch:` `stock:AX2-LTD` (0, sold out), `stock:AX2-MILK` (25), `reservations:<sku>` hashes (40 seeded customers), `meta`; product waitlists `nm2:<lab>:wl:<sku>:<nnn>` hashes (live store and REST-06 only; `UPC-LAP` is invitation-only); the launch early-access invitation `nm2:<lab>:ea:<code>` (live store and GQL-08 only, a random six-character code per rebuild); function library `nm2drops`; `nm2:drops:seeded` | `validator` (admin), `drops_<lab>` (shipped build), `drops_<lab>_s` (patched build, `FCALL` only) |
 
 Neither Redis server persists data; the validator rebuilds both after a restart.
 
 ## CouchDB (Seller Hub)
 
-Partitioned databases `nm2_sellerhub_live` and one per CouchDB lab (`nm2_sellerhub_cdb01`, `_cdb02`, `_rest08`, `_soap08`), partitioned by seller
+Partitioned databases `nm2_sellerhub_live` and one per CouchDB lab (`nm2_sellerhub_cdb01`, `_cdb02`, `_rest08`, `_soap08`, `_gql02`, `_gql06`), partitioned by seller
 id (document ids `S-1043:…`). Each holds 990 documents for 30 sellers: a `seller` profile, 12 monthly `statement`
 documents (`gross`, `fees`, `net`, `orders`) and 20 `payout` documents (`amount`, `bank_last4`, `status`,
-`reference`) per seller. Design documents:
+`reference`) per seller; the live store's and GQL-02's databases also hold 180 marketplace `listing` documents
+(`title`, `category`, `price`, `status` `live` or `draft`, six per seller). Design documents:
 
 * `_design/settlements` (global, `options.partitioned: false`): view `by_seller_period`, key `[seller_id, period]`,
   used by the shipped build (CDB-02).

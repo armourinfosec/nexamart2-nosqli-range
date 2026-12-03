@@ -19,6 +19,7 @@ LAB_IDS = (
     # API labs (templates/api-labs.md)
     "REST-01", "REST-02", "REST-03", "REST-04", "REST-05", "REST-06", "REST-07", "REST-08", "REST-09",
     "SOAP-01", "SOAP-02", "SOAP-03", "SOAP-04", "SOAP-05", "SOAP-06", "SOAP-07", "SOAP-08",
+    "GQL-01", "GQL-02", "GQL-03", "GQL-04", "GQL-05", "GQL-06", "GQL-07", "GQL-08",
 )
 
 CATEGORIES = {
@@ -33,6 +34,7 @@ CATEGORIES = {
     # API labs: the category is the API; `technique` names one of the categories above.
     "rest-api": "REST API",
     "soap-api": "SOAP API",
+    "graphql-api": "GraphQL API",
 }
 TECHNIQUES = ("operator", "auth", "boolean", "blind", "json-api", "aggregation", "second-order", "engine")
 API_CATEGORIES = {"rest-api": "rest", "soap-api": "soap", "graphql-api": "graphql"}

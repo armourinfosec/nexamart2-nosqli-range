@@ -792,3 +792,56 @@ def soap_data(data: dict, named: dict) -> dict:
     out["routing_rules"].append({"_id": _oid(rng), "partnerId": named["partner:swiftship"]["_id"], "name": "West coast parcels",
                                  "match": {"region": "NA-West"}, "dock": 3, "createdAt": datetime(2026, 9, 2, tzinfo=timezone.utc)})
     return out
+
+
+# ====================================================================================================== GraphQL labs
+JORDAN_DEVICE_TOKEN = "dt_" + hashlib.sha1(b"nexamart2:jordan:pixel-9").hexdigest()
+EARLY_ACCESS_ID = "ea:UPC-LAP"
+LISTING_ITEMS = ["Stoneware mug set", "Linen table runner", "Walnut serving board", "Hand-thrown vase", "Wool throw",
+                 "Copper plant mister", "Glazed planter", "Rattan tray", "Beeswax candle trio", "Oak spice rack",
+                 "Ceramic dinner plates", "Cotton apron"]
+
+
+def graphql_data(data: dict, named: dict) -> dict:
+    """Registered devices and trade price lists. Reads `data`/`named`, never changes them. The administrator's
+    device token and the current price list code are placeholders here: the provisioner sets random ones per reset."""
+    rng = random.Random(SEED + 51)
+    out: dict[str, list] = {"devices": [], "price_lists": []}
+
+    def device(user, name, token=None, revoked=False):
+        doc = {"_id": _oid(rng), "userId": user["_id"], "deviceId": "dev_" + "".join(rng.choice("0123456789abcdef") for _ in range(12)),
+               "name": name, "token": token or "dt_" + "".join(rng.choice("0123456789abcdef") for _ in range(40)),
+               "revoked": revoked, "registeredAt": datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(days=rng.randrange(300))}
+        out["devices"].append(doc)
+        return doc
+
+    named["device:jordan"] = device(named["jordan"], "Pixel 9 (NexaMart2 app)", token=JORDAN_DEVICE_TOKEN)
+    device(named["admin"], "Old laptop", revoked=True)
+    named["device:admin"] = device(named["admin"], "Operations iPad")
+    customers = [u for u in data["users"] if u["type"] == "customer" and u["_id"] != named["jordan"]["_id"]]
+    for u in rng.sample(customers, 40):
+        device(u, rng.choice(["iPhone 16 (NexaMart2 app)", "Pixel 8 (NexaMart2 app)", "Galaxy S25 (NexaMart2 app)"]))
+    named["price_list"] = {"_id": _oid(rng), "name": "Trade price list 2027", "code": "TPL-UNSET", "audience": "trade",
+                           "discountPct": 18, "active": True}
+    out["price_lists"] = [named["price_list"],
+                          {"_id": _oid(rng), "name": "Trade price list 2026", "code": "TPL-" + _code(rng, 6), "audience": "trade",
+                           "discountPct": 15, "active": False}]
+    return out
+
+
+def listings() -> list[dict]:
+    """Seller Hub marketplace listings (CouchDB): six per seller, four live and two drafts."""
+    rng = random.Random(SEED + 53)
+    docs = []
+    for s in sellers():
+        for i, title in enumerate(rng.sample(LISTING_ITEMS, 6)):
+            docs.append({"_id": f"{s['seller_id']}:li-{i + 1:02d}", "type": "listing", "seller_id": s["seller_id"],
+                         "seller_name": s["name"], "title": title, "category": rng.choice(["home", "kitchen", "garden"]),
+                         "price": rng.randrange(1500, 18000) / 100, "status": "draft" if i >= 4 else "live"})
+    return docs
+
+
+def early_access(code: str) -> tuple[str, dict]:
+    """The launch early-access invitation (Redis hash key suffix and fields); the code is random per reset."""
+    return f"ea:{code}", {"id": EARLY_ACCESS_ID, "sku": "UPC-LAP", "name": "Lapis 14 Ultrabook early access",
+                          "opens": "2027-01-20T09:00:00Z"}

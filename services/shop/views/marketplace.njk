@@ -1,0 +1,30 @@
+{% extends "layout.njk" %}
+{% block content %}
+<h1>Marketplace</h1>
+<p class="muted">Our catalogue and the independent makers who sell through NexaMart2 Seller Hub, in one place.</p>
+
+<section class="panel mk-panel">
+  <form id="mk-search" class="mk-search" autocomplete="off">
+    <input name="text" placeholder="Search the catalogue" minlength="2" maxlength="60" required>
+    <button class="btn" type="submit">Search</button>
+  </form>
+  <div id="mk-results" class="mk-grid" aria-live="polite"></div>
+</section>
+
+<section class="panel mk-panel">
+  <h2>From our sellers</h2>
+  <div class="mk-filters" id="mk-filters">
+    <button type="button" class="chip" data-category="">All</button>
+    <button type="button" class="chip" data-category="home">Home</button>
+    <button type="button" class="chip" data-category="kitchen">Kitchen</button>
+    <button type="button" class="chip" data-category="garden">Garden</button>
+  </div>
+  <div id="mk-listings" class="mk-grid"></div>
+</section>
+
+<section class="panel mk-panel">
+  <h2>Top rated in Kitchen</h2>
+  <div id="mk-products" class="mk-grid"></div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/js/marketplace.js"></script>{% endblock %}

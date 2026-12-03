@@ -39,6 +39,13 @@ TARGET_SETS = {
     "SOAP-06": ("ops_partner", "The carrier report returned the nm2-ops partner account from another collection."),
     "SOAP-07": ("pin_delivery", "Delivery of shipment {pin_tracking} was confirmed with the recipient's PIN."),
     "SOAP-08": ("northwind_docs", "The settlements operation returned Northwind Pottery's documents to another seller."),
+    "GQL-01": ("upcoming", "The products query returned unreleased (upcoming) products through its where argument."),
+    "GQL-02": ("draft_listings", "The listings query returned sellers' draft listings."),
+    "GQL-03": ("price_list", "The trade price list access check confirmed the exact current code."),
+    "GQL-04": ("trade", "The app search returned trade-only products."),
+    "GQL-06": ("northwind_docs", "A saved statement view returned Northwind Pottery's statements to another seller."),
+    "GQL-07": ("users_all", "The related-products lookup returned customer and staff accounts."),
+    "GQL-08": ("early_access", "The early-access check confirmed the exact launch invitation code."),
 }
 
 
@@ -72,7 +79,7 @@ def target_documents_returned(spec: LabSpec, obs: dict, st: dict, db, engines) -
             return None
     if spec.id == "API-02" and actor_id == st["targets"]["dalia"]:
         return None
-    if spec.id in ("CDB-01", "CDB-02", "REST-08", "SOAP-08") and actor.get("sellerId") == "S-1187":
+    if spec.id in ("CDB-01", "CDB-02", "REST-08", "SOAP-08", "GQL-06") and actor.get("sellerId") == "S-1187":
         return None
     if spec.id == "REST-09" and actor_id == st["targets"]["kestrel"]:
         return None
@@ -92,6 +99,8 @@ def session_created(spec: LabSpec, obs: dict, st: dict, db, engines) -> str | No
         return "A session for administrator was created by the email-code sign-in."
     if spec.id == "AUTH-02" and principal in t["finance"] and via == "staff-digest":
         return "A back-office session for a Finance team member was created by /api/staff/session."
+    if spec.id == "GQL-05" and principal == t["admin"] and via == "device-token":
+        return "An administrator session was created by the GraphQL device sign-in."
     if spec.id == "BOOL-02" and principal == t["mara"] and via == "pos-pin":
         return "A POS session for mara.quinn was created with her PIN."
     if spec.id in ("AUTH-03", "BLIND-01") and principal == t["admin"] and via == "password":

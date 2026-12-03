@@ -1,0 +1,91 @@
+# GQL-01: The hidden where argument. Lab data for the NoSQLi Range academy.
+id: GQL-01
+order: 40
+title: The hidden where argument
+category: graphql-api
+technique: json-api
+api: graphql
+api_entry: http://127.0.0.1:8680/graphql (introspection on; the mobile app uses /graphql/app)
+difficulty: Beginner
+engine: mongodb
+engine_version: MongoDB 8.0.38
+cwe:
+  primary: CWE-943
+  related:
+  - CWE-915
+summary: Query.products has a where argument (a JSON scalar) that the marketplace page never sends. Introspection shows it, and its
+  object is merged into the MongoDB filter after status and audience.
+scenario: The Marketplace page (/marketplace) lists top-rated products through the GraphQL API at /graphql, sending only a category.
+  Unreleased (upcoming) products must not be listed before their launch.
+objective: Make the products query return upcoming products.
+application:
+  feature: 'Marketplace API: Query.products'
+  route: POST /graphql
+  vulnerable_parameter: where (JSON scalar argument of Query.products)
+  other_parameters:
+  - category
+  - first
+  query_context: The where object is merged into the find() filter after status and audience
+  start: /marketplace
+query:
+  vulnerable: 'db.products.find({ status: "published", audience: "consumer", ...{ status: "upcoming" } })'
+  secure: 'db.products.find({ brand: { $eq: "Aurion" }, status: "published", audience: "consumer" })   // where: brand, maxPrice only'
+learning_objectives:
+- Use introspection to list every argument of a field, not only those the client sends.
+- Recognise a JSON scalar argument that reaches the database as a query object.
+prerequisites:
+- API-01 helps.
+- curl, or any GraphQL client (GraphiQL, Insomnia, Postman).
+accounts:
+- username: (none)
+  password: (none)
+  role: 'Any visitor: these queries need no account'
+completion:
+  rule: target_documents_returned
+  condition: The products query returned unreleased (upcoming) products.
+  evidence: The shop reports the ids of the products it returned; the validator compares them with the upcoming products.
+reset:
+  procedure: Rebuilds nm2_lab_gql01. Your progress is kept.
+  scope:
+  - mongodb
+secure_implementation:
+  reference: services/shop/src/features/graphql.js (region NM2:GQL-01 secure, products)
+  summary: where takes only brand (text) and maxPrice (whole dollars), compared with $eq and $lte; status and audience are set last
+    by the server.
+code:
+  region: NM2:GQL-01
+  vulnerable: services/shop/src/vulnerable/gql01-products-where.js
+  secure: services/shop/src/features/graphql.js
+source_to_sink:
+- 'Source: the where argument of Query.products (JSON scalar).'
+- 'Merge: Object.assign(filter, where) after status and audience.'
+- 'Sink: db.products.find(filter).'
+root_cause: An internal argument is exposed in the public schema as untyped JSON and merged into the filter, so it can replace the conditions
+  the server set.
+remediation:
+- Type arguments with input types that list the allowed fields; avoid JSON scalars for filters.
+- Set the server's own conditions last, and keep internal arguments out of the public schema.
+hints:
+- 'The page sends products(category: …). Ask the schema what else products accepts.'
+- 'where is a JSON scalar: any object goes. What does the filter already contain?'
+- Unreleased products have status "upcoming".
+solution:
+  walkthrough:
+  - text: 'Launch the lab, then copy the Cookie header of any NexaMart2 request in that browser''s developer tools into a shell variable:'
+    code: C='nexamart2_lab=…; nexamart2_build=vulnerable'
+  - text: 'List the arguments of every query field (introspection is on):'
+    code: |-
+      curl -s -H "Cookie: $C" -H 'Content-Type: application/json' \
+        --data-binary @- http://127.0.0.1:8680/graphql <<'JSON'
+      {"query": "{ __type(name: \"Query\") { fields { name description args { name description type { name } } } } }"}
+      JSON
+  - text: 'Ask for upcoming products through where:'
+    code: |-
+      curl -s -H "Cookie: $C" -H 'Content-Type: application/json' \
+        --data-binary @- http://127.0.0.1:8680/graphql <<'JSON'
+      {"query": "{ products(where: {status: \"upcoming\"}, first: 20) { sku name price } }"}
+      JSON
+  - text: The UPC- products (not yet launched) come back and the lab is solved. In the secure build the request gets the error "where
+      takes brand and maxPrice."
+database_notes: 'Object.assign copies where''s keys over the filter, so status: "upcoming" replaces status: "published".'
+regression_test: tests/e2e/test_labs.py::test_exploit[GQL-01-vulnerable]

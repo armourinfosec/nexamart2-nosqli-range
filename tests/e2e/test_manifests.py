@@ -20,7 +20,8 @@ def manifests():
 
 ORIGINAL = 22  # the labs before the API labs; their mix must not change
 API_SPLIT = {"rest": {"Beginner": 3, "Intermediate": 3, "Advanced": 3},  # templates/api-labs.md
-             "soap": {"Beginner": 3, "Intermediate": 3, "Advanced": 2}}
+             "soap": {"Beginner": 3, "Intermediate": 3, "Advanced": 2},
+             "graphql": {"Beginner": 2, "Intermediate": 3, "Advanced": 3}}
 TECHNIQUES = {"operator", "auth", "boolean", "blind", "json-api", "aggregation", "second-order", "engine"}
 
 
@@ -65,6 +66,13 @@ def test_api_labs_follow_the_split_and_name_their_technique():
     for lab_id, d in api.items():
         assert lab_id.startswith(prefix[d["api"]] + "-") and d["category"] == f"{d['api']}-api"
         assert d["technique"] in TECHNIQUES and d["api_entry"].strip()
+
+
+def test_api_labs_use_every_category_as_a_technique_and_each_api_every_engine():
+    api = [d for d in manifests().values() if "api" in d]
+    assert {d["technique"] for d in api} == TECHNIQUES
+    for kind in API_SPLIT:
+        assert {d["engine"] for d in api if d["api"] == kind} == {"mongodb", "redis", "couchdb"}, kind
 
 
 def test_regression_tests_named_in_manifests_exist():

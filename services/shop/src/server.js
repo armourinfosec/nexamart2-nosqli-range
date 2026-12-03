@@ -59,9 +59,11 @@ app.use('/api/customers/search', express.text({ type: '*/*', limit: '16kb' }), r
 app.use(express.json({ limit: '100kb', strict: true }));
 app.use(express.urlencoded({ extended: true, limit: '32kb', parameterLimit: 200 }));
 // The app API (/api/v1, /api/v2, the Developers page) has its own rule for bodies that are not JSON (features/api.js);
-// the partner SOAP service (/soap/FulfilmentService) reads its own XML body and authenticates with WS-Security.
+// the partner SOAP service (/soap/FulfilmentService) reads its own XML body and authenticates with WS-Security;
+// the GraphQL API (/graphql, /graphql/app) takes JSON only.
 app.use(require('./features/api'));
 app.use(require('./features/soap'));
+app.use(require('./features/graphql'));
 app.use(context.csrf);
 
 // ------------------------------------------------------------------ launch and leave a lab instance

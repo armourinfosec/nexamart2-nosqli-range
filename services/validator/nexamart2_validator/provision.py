@@ -153,6 +153,10 @@ class Provisioner:
         for username in ("parcelwing", "northbound", "keydesk", "nm2-ops"):
             named["partner:" + username]["wsPassword"] = secrets.token_urlsafe(15)
         named["pin_shipment"]["delivery"]["pin"] = f"{secrets.randbelow(10 ** 6):06d}"
+        gql = seed.graphql_data(data, named)
+        data.update(gql)
+        named["device:admin"]["token"] = "dt_" + secrets.token_hex(20)
+        named["price_list"]["code"] = "TPL-" + "".join(secrets.choice(seed.CODE_ALPHABET) for _ in range(6))
         targets = {
             "admin": str(admin["_id"]), "admin_hash": admin["passwordHash"],
             "target_order": str(target_order["_id"]), "target_order_owner": str(target_order["customerId"]),
@@ -184,6 +188,10 @@ class Provisioner:
             "pin_delivery": "delivery:" + str(named["pin_shipment"]["_id"]),
             "ops_partner": str(named["partner:nm2-ops"]["_id"]),
             "key_queue": [str(q["_id"]) for q in soap["fulfilment_queue"] if q["region"] == "KEY"],
+            "draft_listings": [d["_id"] for d in seed.listings() if d["status"] == "draft"],
+            "price_list": str(named["price_list"]["_id"]),
+            "users_all": [str(u["_id"]) for u in users],
+            "early_access": [seed.EARLY_ACCESS_ID],
         }
         secrets_ = {"admin_password_hash_prefix": admin["passwordHash"][:20], "seller_api_key": seller_key}
         facts = {
@@ -213,7 +221,7 @@ class Provisioner:
                  "orders", "order_items", "reviews", "coupons", "gift_cards", "licenses", "support_tickets",
                  "saved_searches", "report_configs", "audit_logs", "commissions", "payouts", "notifications",
                  "pickups", "repair_cases", "billing_profiles", "invoices",
-                 "partners", "shipments", "fulfilment_queue", "routing_rules"]
+                 "partners", "shipments", "fulfilment_queue", "routing_rules", "devices", "price_lists"]
         for coll in order:
             docs = data.get(coll) or []
             if docs:
@@ -295,6 +303,9 @@ end)
         if lab in ("REST-06", LIVE):  # product waitlists: the live store and this lab's namespace only
             for suffix, fields in seed.waitlists():
                 pipe.hset(f"nm2:{key}:{suffix}", mapping=fields)
+        if lab in ("GQL-08", LIVE):  # the launch early-access invitation, a new random code on every rebuild
+            suffix, fields = seed.early_access("".join(secrets.choice(seed.CODE_ALPHABET) for _ in range(6)))
+            pipe.hset(f"nm2:{key}:{suffix}", mapping=fields)
         pipe.execute()
         conn = conn or {"ns": ns, "user": f"drops_{key}", "password": secrets.token_urlsafe(18),
                         "secureUser": f"drops_{key}_s", "securePassword": secrets.token_urlsafe(18)}
@@ -351,7 +362,8 @@ end)
                 if self.drops:
                     self.drops.execute_command("FUNCTION", "LOAD", "REPLACE", self.FUNCTION_LIB)
                     conn["drops"] = self.provision_drops(lab)
-                conn["couch"] = self.provision_couch(lab, extra["couch"])
+                listings = seed.listings() if lab in ("GQL-02", LIVE) else []  # marketplace listings (GraphQL)
+                conn["couch"] = self.provision_couch(lab, extra["couch"] + listings)
                 self.state.set_ready(lab, generation, targets, secrets_, extra["facts"], conn)
                 self.state.activity(lab, generation, "reset", "Lab instance prepared (generation %d)." % generation)
                 self.notify_shops(lab, generation)

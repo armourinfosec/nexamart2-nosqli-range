@@ -117,7 +117,7 @@ def test_rules_never_look_at_input_text():
 
 
 def test_registry_has_31_labs_with_known_rules():
-    assert len(LAB_IDS) == 39
+    assert len(LAB_IDS) == 47
     for spec in LABS.values():
         assert spec.rule in rules.RULES
         assert spec.engine in ("mongodb", "redis", "couchdb")

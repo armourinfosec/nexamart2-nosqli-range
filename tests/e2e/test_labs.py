@@ -652,6 +652,154 @@ def x_soap08(c, f, mode):
     assert "S-1187" in {s["sellerId"] for s in xml_items(r, "statement")}
 
 
+
+# ------------------------------------------------------------------ GraphQL: the marketplace API
+JORDAN_DEVICE_TOKEN = "dt_" + hashlib.sha1(b"nexamart2:jordan:pixel-9").hexdigest()
+TRADE_RANGE = "0 +inf] | @audience:{trade} @price:[0 +inf"
+
+
+def gql(c, query, variables=None, path="/graphql"):
+    r = c.post(SHOP + path, json={"query": query, "variables": variables or {}}, timeout=30)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def gql_batch(c, ops):
+    r = c.post(SHOP + "/graphql", json=ops, timeout=60)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def messages(out):
+    return " ".join(e["message"] for e in out.get("errors", []))
+
+
+def x_gql01(c, f, mode):
+    schema = gql(c, '{ __type(name: "Query") { fields { name args { name type { name } } } } }')
+    args = {a["name"] for fl in schema["data"]["__type"]["fields"] if fl["name"] == "products" for a in fl["args"]}
+    assert "where" in args
+    out = gql(c, '{ products(where: {status: "upcoming"}, first: 20) { sku name } }')
+    if mode == "secure":
+        assert "where takes brand and maxPrice" in messages(out), out
+        return
+    skus = [p["sku"] for p in out["data"]["products"]]
+    assert skus and all(s.startswith("UPC-") for s in skus), out
+
+
+LISTINGS_Q = "query($f: JSON) { listings(filter: $f, first: 50) { id seller title status } }"
+
+
+def x_gql02(c, f, mode):
+    plain = gql(c, LISTINGS_Q, {"f": {"status": "draft"}})
+    assert "errors" in plain
+    out = gql(c, LISTINGS_Q, {"f": {"status": {"$ne": "live"}}})
+    if mode == "secure":
+        assert "filter takes category and seller" in messages(out), out
+        return
+    found = out["data"]["listings"]
+    assert found and {x["status"] for x in found} == {"draft"}, out
+
+
+def x_gql03(c, f, mode):
+    def ask(prefixes):
+        decl = ", ".join(f"$c{i}: JSON!" for i in range(len(prefixes)))
+        body = " ".join(f"c{i}: priceListAccess(code: $c{i}) {{ valid }}" for i in range(len(prefixes)))
+        out = gql(c, f"query({decl}) {{ {body} }}", {f"c{i}": {"$regex": "^" + re.escape(p)} for i, p in enumerate(prefixes)})
+        assert "data" in out and out["data"], out
+        return [out["data"][f"c{i}"]["valid"] for i in range(len(prefixes))]
+
+    if mode == "secure":
+        assert ask(["TPL-"]) == [False]
+        return
+    code = "TPL-"
+    for _ in range(6):
+        hits = [ch for ch, ok in zip(CODE_ALPHABET, ask([code + ch for ch in CODE_ALPHABET])) if ok]
+        assert len(hits) == 1, hits
+        code += hits[0]
+    out = gql(c, "query($c: JSON!) { priceListAccess(code: $c) { valid name discountPct } }", {"c": code})
+    assert out["data"]["priceListAccess"] == {"valid": True, "name": "Trade price list 2027", "discountPct": 18}, out
+
+
+APP_SEARCH = "query($t: String!, $r: String) { search(text: $t, priceRange: $r, first: 50) { sku name status } }"
+
+
+def x_gql04(c, f, mode):
+    intro = gql(c, "{ __schema { queryType { name } } }", path="/graphql/app")
+    assert "introspection" in messages(intro).lower(), intro
+    hint = gql(c, '{ search(text: "lamp", price_range: "10 50") { sku } }', path="/graphql/app")
+    assert 'Did you mean "priceRange"?' in messages(hint), hint
+    out = gql(c, APP_SEARCH, {"t": "lamp", "r": TRADE_RANGE}, path="/graphql/app")
+    if mode == "secure":
+        assert "priceRange is two whole numbers" in messages(out), out
+        return
+    assert out["data"]["search"], out
+
+
+DEVICE_SIGN_IN = "mutation($in: DeviceSignInInput!) { signInWithDevice(input: $in) { ok name } }"
+
+
+def x_gql05(c, f, mode):
+    out = gql(c, DEVICE_SIGN_IN, {"in": {"email": f["admin_email"], "deviceToken": {"$ne": ""}}})
+    if mode == "secure":
+        assert "deviceToken is not valid" in messages(out), out
+        return
+    assert out["data"]["signInWithDevice"]["ok"] is True, out
+    assert c.cookies.get("nexamart2_sid")
+
+
+SAVE_VIEW = "mutation($f: JSON!) { saveStatementView(name: \"June, all sellers\", filter: $f) { id name } }"
+VIEWS = "{ me { statementViews { name statements { id seller period } } } }"
+
+
+def x_gql06(c, f, mode):
+    c.login(*SELLER)
+    out = gql(c, SAVE_VIEW, {"f": {"seller_id": "S-1187"}})
+    assert "errors" in out, out
+    out = gql(c, SAVE_VIEW, {"f": {"seller_id": {"$gt": None}, "period": "2026-06"}})
+    if mode == "secure":
+        assert "filter takes period" in messages(out), out
+        return
+    assert out["data"]["saveStatementView"]["id"], out
+    views = gql(c, VIEWS)["data"]["me"]["statementViews"]
+    assert any(s["id"].startswith("S-1187:") for s in views[0]["statements"]), views
+
+
+RELATED_USERS = ('{ product(sku: "HOM-001") { name related(first: 10, options: {from: "users", localField: "none", '
+                 'foreignField: "none", pipeline: []}) { id name } } }')
+
+
+def x_gql07(c, f, mode):
+    out = gql(c, RELATED_USERS)
+    if mode == "secure":
+        assert "options takes sameBrand" in messages(out), out
+        return
+    rows = out["data"]["product"]["related"]
+    assert len(rows) == 10 and "String cannot represent value" in messages(out), out
+
+
+EARLY = "query($c: String!) { earlyAccess(code: $c) }"
+
+
+def x_gql08(c, f, mode):
+    def batch(codes):
+        out = gql_batch(c, [{"query": EARLY, "variables": {"c": code}} for code in codes])
+        assert all("data" in o for o in out), out
+        return [o["data"]["earlyAccess"] for o in out]
+
+    aliases = gql(c, '{ a: earlyAccess(code: "A*") b: earlyAccess(code: "B*") }')
+    assert "once per operation" in messages(aliases), aliases
+    if mode == "secure":
+        assert batch(["*", "??????"]) == [False, False]
+        return
+    assert batch(["*"]) == [True]
+    code = ""
+    for _ in range(6):
+        hits = [ch for ch, ok in zip(CODE_ALPHABET, batch([code + ch + "*" for ch in CODE_ALPHABET])) if ok]
+        assert len(hits) == 1, hits
+        code += hits[0]
+    assert batch([code]) == [True]
+
+
 EXPLOITS = {
     "OPR-01": x_opr01, "OPR-02": x_opr02, "OPR-03": x_opr03, "AUTH-01": x_auth01, "AUTH-02": x_auth02,
     "AUTH-03": x_auth03, "BOOL-01": x_bool01, "BOOL-02": x_bool02, "BLIND-01": x_blind01, "BLIND-02": x_blind02,
@@ -662,6 +810,8 @@ EXPLOITS = {
     "REST-06": x_rest06, "REST-07": x_rest07, "REST-08": x_rest08, "REST-09": x_rest09,
     "SOAP-01": x_soap01, "SOAP-02": x_soap02, "SOAP-03": x_soap03, "SOAP-04": x_soap04, "SOAP-05": x_soap05,
     "SOAP-06": x_soap06, "SOAP-07": x_soap07, "SOAP-08": x_soap08,
+    "GQL-01": x_gql01, "GQL-02": x_gql02, "GQL-03": x_gql03, "GQL-04": x_gql04, "GQL-05": x_gql05,
+    "GQL-06": x_gql06, "GQL-07": x_gql07, "GQL-08": x_gql08,
 }
 
 
@@ -748,6 +898,15 @@ SOAP_REPORT = ("<stages><stage><type>group</type><field>region</field></stage><s
 SETTLEMENTS = '<criteria><period op="gte">2026-01</period></criteria>'
 
 
+def b_gql06(c, f):
+    c.login(*SELLER)
+    out = gql(c, SAVE_VIEW, {"f": {"period": "2026-06"}})
+    assert out["data"]["saveStatementView"]["id"], out
+
+
+RELATED = '{ product(sku: "HOM-001") { name related(first: 4) { id name price } } }'
+
+
 BENIGN.update({
     "REST-01": b_rest01,
     "REST-02": lambda c, f: c.page("/api/v2/products", params={"category": "kitchen"}),
@@ -766,6 +925,14 @@ BENIGN.update({
     "SOAP-06": lambda c, f: soap(c, "RunCarrierReport", SOAP_REPORT),
     "SOAP-07": b_soap07,
     "SOAP-08": lambda c, f: soap(c, "GetSettlements", SETTLEMENTS, creds=ERP, version="1.2"),
+    "GQL-01": lambda c, f: gql(c, '{ products(category: "kitchen", first: 5) { sku name price } }'),
+    "GQL-02": lambda c, f: gql(c, LISTINGS_Q, {"f": {"category": "home"}}),
+    "GQL-03": lambda c, f: gql(c, '{ priceListAccess(code: "TPL-AAAAAA") { valid } }'),
+    "GQL-04": lambda c, f: gql(c, APP_SEARCH, {"t": "lamp", "r": "10 300"}, path="/graphql/app"),
+    "GQL-05": lambda c, f: gql(c, DEVICE_SIGN_IN, {"in": {"email": JORDAN[0], "deviceToken": JORDAN_DEVICE_TOKEN}}),
+    "GQL-06": b_gql06,
+    "GQL-07": lambda c, f: gql(c, RELATED),
+    "GQL-08": lambda c, f: gql(c, '{ earlyAccess(code: "AAAAAA") }'),
 })
 
 BENIGN_CHECK = {
@@ -791,6 +958,14 @@ BENIGN_CHECK = {
     "SOAP-06": lambda c: len(xml_items(soap(c, "RunCarrierReport", SOAP_REPORT), "row")) == 3,
     "SOAP-07": lambda c: c.post(SHOP + SOAP_PATH + "?wsdl").status_code == 500 and "ConfirmDelivery" in c.page(SOAP_PATH + "?wsdl").text,
     "SOAP-08": lambda c: {s["sellerId"] for s in xml_items(soap(c, "GetSettlements", SETTLEMENTS, creds=ERP, version="1.2"), "statement")} == {"S-1043"},
+    "GQL-01": lambda c: len(gql(c, '{ products(category: "kitchen", first: 5) { sku } }')["data"]["products"]) == 5,
+    "GQL-02": lambda c: {(x["status"], x["id"][:2]) for x in gql(c, LISTINGS_Q, {"f": {"category": "home"}})["data"]["listings"]} <= {("live", "S-")},
+    "GQL-03": lambda c: gql(c, '{ priceListAccess(code: "TPL-AAAAAA") { valid } }')["data"]["priceListAccess"]["valid"] is False,
+    "GQL-04": lambda c: len(gql(c, APP_SEARCH, {"t": "lamp", "r": "10 300"}, path="/graphql/app")["data"]["search"]) >= 1,
+    "GQL-05": lambda c: gql(c, "{ me { name } }")["data"]["me"]["name"] == "Jordan Blake",
+    "GQL-06": lambda c: {s["id"][:7] for v in gql(c, VIEWS)["data"]["me"]["statementViews"] for s in v["statements"]} == {"S-1043:"},
+    "GQL-07": lambda c: all(isinstance(r["name"], str) for r in gql(c, RELATED)["data"]["product"]["related"]),
+    "GQL-08": lambda c: gql(c, '{ earlyAccess(code: "AAAAAA") }')["data"]["earlyAccess"] is False,
 }
 
 

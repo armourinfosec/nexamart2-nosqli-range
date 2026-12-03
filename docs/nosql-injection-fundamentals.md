@@ -4,7 +4,7 @@ NoSQL injection (CWE-943, *Improper Neutralization of Special Elements in Data Q
 changes the **structure** of a database query instead of being treated as a value. The idea is the same as SQL
 injection (CWE-89), but the query languages are different, and so are the ways input gets into them. This page
 explains the families of NoSQL injection that NexaMart2 contains and how each one is built, detected and fixed.
-None of the 39 labs involves SQL, so none of them uses CWE-89.
+None of the 47 labs involves SQL, so none of them uses CWE-89.
 
 ## How NoSQL queries differ from SQL
 

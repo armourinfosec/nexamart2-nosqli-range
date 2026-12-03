@@ -2,7 +2,7 @@
 {% block content %}
 <h1>NexaMart2 for developers</h1>
 <p class="muted">Build on the same services as our website and apps: the catalogue, click &amp; collect, repairs, business
-  invoicing and the Seller Hub, and, for partners, the fulfilment service.</p>
+  invoicing, the Seller Hub and the marketplace, and, for partners, the fulfilment service.</p>
 
 <section class="panel dev-api" id="rest">
   <h2>App API (REST)</h2>
@@ -34,5 +34,22 @@ curl -b 'nexamart2_sid=…' 'https://www.nexamart2.example/api/v2/me/pickups'</p
   <pre class="dev-code">curl -H 'Content-Type: text/xml; charset=utf-8' \
   -H 'SOAPAction: "urn:nexamart2:fulfilment:2019#TrackShipment"' \
   --data-binary @track-shipment.xml 'https://www.nexamart2.example/soap/FulfilmentService'</pre>
+</section>
+
+<section class="panel dev-api" id="graphql">
+  <h2>Marketplace API (GraphQL)</h2>
+  <p>The API behind the <a href="/marketplace">Marketplace</a>: products, Seller Hub listings, trade price lists, launch
+    early access and your account.</p>
+  <dl class="dev-facts">
+    <dt>Endpoint</dt><dd><code>POST /graphql</code> on this site, JSON bodies (<code>query</code>, <code>variables</code>,
+      <code>operationName</code>). Send an array of operations to run up to 40 at once.</dd>
+    <dt>Schema</dt><dd>Introspection is on: point GraphiQL, Insomnia or Postman at the endpoint.</dd>
+    <dt>Signing in</dt><dd>The website's session cookie (<code>nexamart2_sid</code>), or <code>signInWithDevice</code> from the app.</dd>
+    <dt>Mobile app</dt><dd>The NexaMart2 app uses <code>POST /graphql/app</code>, which serves the app only and does not answer introspection.</dd>
+  </dl>
+  <p>Try it:</p>
+  <pre class="dev-code">curl -H 'Content-Type: application/json' \
+  -d '{"query": "{ products(category: \"kitchen\", first: 3) { sku name price } }"}' \
+  'https://www.nexamart2.example/graphql'</pre>
 </section>
 {% endblock %}

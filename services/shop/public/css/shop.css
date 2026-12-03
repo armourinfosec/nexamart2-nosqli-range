@@ -146,3 +146,8 @@ body.bo { background: #f4f2f5; }
 .dev-facts { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; margin: 10px 0 14px; }
 .dev-facts dt { font-weight: 600; } .dev-facts dd { margin: 0; }
 .dev-code { background: #1f1a24; color: #f4eef7; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+.mk-panel { margin: 18px 0; } .mk-panel h2 { margin-top: 0; }
+.mk-search { display: flex; gap: 8px; margin-bottom: 12px; } .mk-search input { flex: 1; }
+.mk-filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.mk-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid #e5e5ea; border-radius: 8px; color: inherit; text-decoration: none; }
