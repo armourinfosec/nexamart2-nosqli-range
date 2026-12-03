@@ -1,0 +1,22 @@
+{% extends "layout.njk" %}
+{% block content %}
+<section class="hero"><div><p class="eyebrow">NexaMart2 Gift registry</p><h1>Find a gift registry</h1>
+<p>Weddings, new homes and new arrivals: find the registry and buy from the list, delivered to the couple or family.</p></div></section>
+<div class="grid two">
+  <form id="registry-search" class="panel" data-api="/graphql/hub">
+    <h2>Public registries</h2>
+    <label>Name <input name="search" placeholder="Lindqvist" autocomplete="off"></label>
+    <button class="btn">Search</button>
+    <table class="tbl" id="registry-list"><thead><tr><th>Registry</th><th>Event</th><th>Date</th></tr></thead><tbody></tbody></table>
+  </form>
+  <form method="get" action="/registry/open" class="panel" id="registry-open">
+    <h2>Private registry</h2>
+    <p class="muted">Private registries are opened with the registry number and the passcode on your invitation card.</p>
+    <label>Registry number <input name="id" placeholder="REG-1234" required></label>
+    <label>Passcode <input name="passcode" autocomplete="off" required></label>
+    <p id="registry-check" class="muted" role="status"></p>
+    <button class="btn">Open registry</button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/registry.js" defer></script>{% endblock %}

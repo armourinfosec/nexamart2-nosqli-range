@@ -1,0 +1,18 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Merchandising</h1>
+<p class="muted">Campaign performance for the catalogue team. The report runs on the hub API.</p>
+<section class="panel" id="campaign-report-help">
+  <h2>Campaign report</h2>
+  <p><code>campaignReport(campaign, stages)</code> on <code>POST /graphql/hub</code> returns the weekly sales rows of a campaign
+    (<code>autumn-2026</code> or <code>black-friday-2026</code>): week, channel, region, orders and revenueCents. <code>stages</code>
+    are MongoDB pipeline stages applied after the campaign filter, for example:</p>
+  <pre class="dev-code">{ "query": "query($s: [JSON!]) { campaignReport(campaign: \"autumn-2026\", stages: $s) }",
+  "variables": { "s": [ { "$group": { "_id": "$channel", "orders": { "$sum": "$orders" } } }, { "$sort": { "orders": -1 } } ] } }</pre>
+  <h3>Data</h3>
+  <ul>
+    <li><code>campaign_sales</code>: weekly sales by channel and region; each row names its price sheet (<code>sheet</code>).</li>
+    <li><code>price_sheets</code>: campaign price sheets. Embargoed sheets (Black Friday) stay with the pricing team until release.</li>
+  </ul>
+</section>
+{% endblock %}

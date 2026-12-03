@@ -100,6 +100,14 @@ LABS: dict[str, LabSpec] = {s.id: s for s in [
     LabSpec("SOAP-INS-02", "The ops ticket", "mongodb", "/", "soap.returns.analytics", "target_documents_returned"),
     LabSpec("SOAP-INS-03", "Priority labels", "redis", "/", "returns.labels.reprint", "target_documents_returned"),
     LabSpec("SOAP-INS-04", "Seller sync", "couchdb", "/", "api.v2.seller.integrations.events", "target_documents_returned"),
+    LabSpec("GQL-VH-01", "Fragments don't count", "mongodb", "/developers", "graphql.hub.registryaccess", "target_documents_returned"),
+    LabSpec("GQL-VH-02", "Variables are different", "mongodb", "/developers", "graphql.hub.wishlists", "target_documents_returned"),
+    LabSpec("GQL-VH-03", "Classes only", "redis", "/developers", "graphql.stores.restock", "target_documents_returned"),
+    LabSpec("GQL-VH-04", "The nickname runs later", "mongodb", "/developers", "graphql.hub.transferpoints", "target_documents_returned"),
+    LabSpec("GQL-INS-01", "The deprecated staff sign-in", "mongodb", "/", "graphql.hub.campaignreport", "target_documents_returned"),
+    LabSpec("GQL-INS-02", "The private registry", "mongodb", "/", "registry.fund", "target_documents_returned"),
+    LabSpec("GQL-INS-03", "A widget for every seller", "couchdb", "/", "seller.dashboard", "target_documents_returned"),
+    LabSpec("GQL-INS-04", "The trade price sheet", "mongodb", "/", "api.v2.price-sheets", "target_documents_returned"),
 ]}
 
 LAB_IDS = list(LABS)

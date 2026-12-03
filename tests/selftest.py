@@ -3,7 +3,7 @@ the core loop. Prints one JSON line {"version": 1, "steps": [...]} for main.py t
 
   move       sign in, browse the catalogue, put something in the cart
   act        solve OPR-01 with the walkthrough's request; the validator reports it solved
-  hud        the academy shows the 63 labs, the Armour Infosec logo and OPR-01 as solved
+  hud        the academy shows the 71 labs, the Armour Infosec logo and OPR-01 as solved
   secure     the same request against the patched build is refused and the lab stays unsolved
   reset      reset gives a new generation and an unsolved lab
   isolation  both shop builds report no route to the internet, a public name or cloud metadata
@@ -90,7 +90,7 @@ def hud():
     home = requests.get(ACADEMY + "/", timeout=20).text
     lab = requests.get(ACADEMY + "/labs/OPR-01", timeout=20).text
     cards = len(re.findall(r'class="card lab-card', home))
-    assert cards == 63, f"{cards} lab cards"
+    assert cards == 71, f"{cards} lab cards"
     assert "armour-infosec-on-dark-320.png" in home
     assert "b-solved" in lab or "Solved" in lab
     return f"academy lists {cards} labs with the Armour Infosec logo; OPR-01 shows as solved"

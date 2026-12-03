@@ -12,6 +12,7 @@ function fakeDb(result = null) {
     updateOne: async (filter, update) => { calls.push({ name, op: 'updateOne', filter, update }); return {}; },
     insertOne: async (doc) => { calls.push({ name, op: 'insertOne', doc }); return { insertedId: doc._id }; },
     deleteOne: async (filter) => { calls.push({ name, op: 'deleteOne', filter }); return {}; },
+    deleteMany: async (filter) => { calls.push({ name, op: 'deleteMany', filter }); return {}; },
     distinct: async () => ['Aurion', 'Lumen & Oak'],
   });
   return { collection, calls };

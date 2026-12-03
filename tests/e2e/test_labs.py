@@ -1057,6 +1057,57 @@ BENIGN.update({
     "SOAP-INS-04": b_soapins04,
 })
 
+HUB, STORES = "/graphql/hub", "/graphql/stores"
+VALDEN = {"ownerCity": "Valden"}
+WIDGET = {"title": "First half", "metric": "payouts", "range": {"from": "2026-01", "to": "2026-06"}}
+TRADE_QUOTE = "query($in: TradeQuoteInput!) { tradeQuote(input: $in) { accountNo company priceSheet total } }"
+OWN_QUOTE = {"in": {"sku": "HOM-001", "quantity": 10, "account": {"match": {"accountNo": "TA-1001"}}}}
+
+
+def wishlists(c, literal):
+    if literal:
+        out = gql(c, '{ wishlistSearch(input: {owner: {match: {ownerCity: "Valden"}}}) { visibility city } }', path=HUB)
+    else:
+        out = gql(c, "query($m: SafeFilter) { wishlistSearch(input: {owner: {match: $m}}) { visibility city } }", {"m": VALDEN}, path=HUB)
+    assert "errors" not in out, out
+    return out["data"]["wishlistSearch"]
+
+
+def b_gqlvh04(c, f):
+    c.login(*JORDAN)
+    out = gql(c, "mutation($n: String!) { setReviewerNickname(nickname: $n) { nickname reviews } }", {"n": "jordan.b"}, path=HUB)
+    assert out["data"]["setReviewerNickname"] == {"nickname": "jordan.b", "reviews": 3}, out
+
+
+def b_gqlins03(c, f):
+    c.login(*SELLER)
+    out = gql(c, "mutation($c: JSON!) { saveDashboardWidget(config: $c) { id title } }", {"c": WIDGET}, path=HUB)
+    assert out["data"]["saveDashboardWidget"]["title"] == "First half", out
+
+
+def dashboard_shops(c):
+    return set(re.findall(r"<tr><td>2026-\d\d</td><td>([^<]+)</td>", c.page("/seller/dashboard").text))
+
+
+def b_gqlins04(c, f):
+    c.login(*JORDAN)
+    sheet = gql(c, TRADE_QUOTE, OWN_QUOTE, path=HUB)["data"]["tradeQuote"]["priceSheet"]
+    r = c.page(f"/api/v2/price-sheets/{sheet}", params={"code": f["jordan_sheet_code"]})
+    assert r.status_code == 200 and r.json()["sheet"]["company"] == "Blake & Moss Studio", r.text
+
+
+BENIGN.update({
+    "GQL-VH-01": lambda c, f: gql(c, '{ registryAccess(registry: "REG-5208", passcode: "AAAAAAAA") }', path=HUB),
+    "GQL-VH-02": lambda c, f: (wishlists(c, True), wishlists(c, False)),
+    "GQL-VH-03": lambda c, f: gql(c, '{ apiVersion restockOverride(store: "S-01", code: "AAAAAA") }', path=STORES),
+    "GQL-VH-04": b_gqlvh04,
+    "GQL-INS-01": lambda c, f: gql(c, "mutation($in: StaffSignInInput!) { staffSignIn(input: $in) { ok } }",
+                                   {"in": {"username": "priya.raman", "legacyDigest": "0" * 40}}, path=HUB),
+    "GQL-INS-02": lambda c, f: (c.page("/registry"), gql(c, '{ registries(search: "Lindqvist") { id } }', path=HUB), c.page("/registry/REG-3141")),
+    "GQL-INS-03": b_gqlins03,
+    "GQL-INS-04": b_gqlins04,
+})
+
 BENIGN_CHECK = {
     "OPR-02": lambda c: "Discount (WELCOME10)" in c.page("/cart").text,
     "OPR-03": lambda c: "Customers" in c.page("/admin/customers").text,
@@ -1112,6 +1163,21 @@ BENIGN_CHECK = {
     "SOAP-INS-04": lambda c: (lambda listings: listings and {l["seller"] for l in listings} == {"S-1043"})(
         xml_items(soap(c, "PullListings", "<criteria><status>live</status></criteria>", creds=ERP, **SYNC), "listing"))
     and {(e["seller_id"], e["kind"]) for e in own_events(c)} == {("S-1043", "delivery")},
+    "GQL-VH-01": lambda c: gql(c, '{ registryAccess(registry: "REG-5208", passcode: "AAAAAAAA") }', path=HUB)["data"]["registryAccess"] is False,
+    "GQL-VH-02": lambda c: all(rows and {(w["visibility"], w["city"]) for w in rows} == {("public", "Valden")}
+                               for rows in (wishlists(c, True), wishlists(c, False))),
+    "GQL-VH-03": lambda c: gql(c, '{ apiVersion restockOverride(store: "S-01", code: "AAAAAA") }', path=STORES)["data"]
+    == {"apiVersion": "1.4", "restockOverride": False},
+    "GQL-VH-04": lambda c: gql(c, "{ myReviewStats { nickname reviews } }", path=HUB)["data"]["myReviewStats"] == {"nickname": "jordan.b", "reviews": 3}
+    and "dalia.f" in {r["nickname"] for r in gql(c, "{ topReviewers { nickname } }", path=HUB)["data"]["topReviewers"]},
+    "GQL-INS-01": lambda c: c.page("/admin/merchandising", allow_redirects=False).status_code in (302, 303, 401, 403),
+    "GQL-INS-02": lambda c: gql(c, '{ registries(where: {event: "Wedding"}) { id private } }', path=HUB)["data"]["registries"]
+    == [{"id": "REG-3141", "private": False}]
+    and gql(c, '{ registryUnlock(id: "REG-7731", passcode: "AAAAAAAA") }', path=HUB)["data"]["registryUnlock"] is False
+    and "Lindqvist" in c.page("/registry/REG-3141").text,
+    "GQL-INS-03": lambda c: dashboard_shops(c) == {"Copperleaf Home"},
+    "GQL-INS-04": lambda c: gql(c, TRADE_QUOTE, OWN_QUOTE, path=HUB)["data"]["tradeQuote"]["company"] == "Blake & Moss Studio"
+    and c.page("/api/v2/price-sheets/PS-AAAAAA", params={"code": "AAAAAAAAAA"}).status_code in (403, 404),
 }
 
 

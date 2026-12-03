@@ -67,6 +67,7 @@ app.use(require('./features/api'));
 app.use(require('./features/soap'));
 app.use(require('./features/soap-returns'));
 app.use(require('./features/graphql'));
+app.use(require('./features/graphql-hub'));
 app.use(context.csrf);
 
 // ------------------------------------------------------------------ launch and leave a lab instance

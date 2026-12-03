@@ -23,7 +23,7 @@ API_SPLIT = {"rest": {"Beginner": 3, "Intermediate": 3, "Advanced": 3},  # templ
              "soap": {"Beginner": 3, "Intermediate": 3, "Advanced": 2},
              "graphql": {"Beginner": 2, "Intermediate": 3, "Advanced": 3}}
 HARD_LEVELS = ("Very Hard", "Insane")
-HARD_SPLIT = {"rest": {"Very Hard": 4, "Insane": 4}, "soap": {"Very Hard": 4, "Insane": 4}}  # templates/hard-labs.md (each API type gets its 8 in turn)
+HARD_SPLIT = {api: {"Very Hard": 4, "Insane": 4} for api in ("rest", "soap", "graphql")}  # templates/hard-labs.md
 TECHNIQUES = {"operator", "auth", "boolean", "blind", "json-api", "aggregation", "second-order", "engine"}
 LEVELS = ["Beginner", "Intermediate", "Advanced", "Very Hard", "Insane"]
 
@@ -107,6 +107,14 @@ def test_hard_labs_follow_the_split_order_and_chain_rules():
             assert "chain_techniques" not in d
         last = d["solution"]["walkthrough"][-1]
         assert "solution script" in last["text"] and "NM2_COOKIE" in last["code"], lab_id
+
+
+def test_hard_labs_use_every_category_as_a_technique_and_each_api_every_engine():
+    hard_labs = [d for d in manifests().values() if hard(d)]
+    assert len(hard_labs) == 24
+    assert {d["technique"] for d in hard_labs} == TECHNIQUES  # templates/hard-labs.md: every category at least once
+    for kind in HARD_SPLIT:
+        assert {d["engine"] for d in hard_labs if d["api"] == kind} == {"mongodb", "redis", "couchdb"}, kind
 
 
 def test_regression_tests_named_in_manifests_exist():

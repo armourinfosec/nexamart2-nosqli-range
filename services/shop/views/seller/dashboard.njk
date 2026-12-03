@@ -1,0 +1,14 @@
+{% extends "seller/layout.njk" %}
+{% block seller %}
+<h1>Dashboard</h1>
+<p class="muted">Your payouts at a glance. Widgets are added in the NexaMart2 Seller app.</p>
+{% for w in widgets %}
+<section class="panel widget">
+  <h3>{{ w.title }}</h3>
+  <table class="tbl"><thead><tr><th>Month</th><th>Shop</th><th>Payout</th><th>Paid to</th></tr></thead>
+  <tbody>{% for r in w.rows %}<tr><td>{{ r.period }}</td><td>{{ r.seller_name }}</td><td>${{ r.amount }}</td><td><code>{{ r.payout_account }}</code></td></tr>{% else %}<tr><td colspan="4" class="muted">No payouts in this range.</td></tr>{% endfor %}</tbody></table>
+</section>
+{% else %}
+<div class="panel"><p class="muted">No widgets yet. Add them in the NexaMart2 Seller app.</p></div>
+{% endfor %}
+{% endblock %}

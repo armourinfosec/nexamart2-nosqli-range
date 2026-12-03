@@ -54,25 +54,25 @@
   {
    "name": "lab count",
    "group": "labs",
-   "value": 63,
+   "value": 71,
    "source": "labs/*/lab-manifest.yaml"
   },
   {
    "name": "MongoDB labs",
    "group": "labs",
-   "value": 45,
+   "value": 51,
    "source": "manifests engine"
   },
   {
    "name": "Redis labs",
    "group": "labs",
-   "value": 9,
+   "value": 10,
    "source": "manifests engine"
   },
   {
    "name": "CouchDB labs",
    "group": "labs",
-   "value": 9,
+   "value": 10,
    "source": "manifests engine"
   },
   {
@@ -96,13 +96,13 @@
   {
    "name": "very hard labs",
    "group": "labs",
-   "value": 8,
+   "value": 12,
    "source": "manifests difficulty"
   },
   {
    "name": "insane labs",
    "group": "labs",
-   "value": 8,
+   "value": 12,
    "source": "manifests difficulty"
   },
   {
@@ -333,20 +333,20 @@
   {
    "name": "end-to-end lab tests",
    "group": "tests",
-   "value": 252,
-   "source": "tests/e2e/test_labs.py (252 passed)"
+   "value": 284,
+   "source": "tests/e2e/test_labs.py (284 passed)"
   },
   {
    "name": "shop unit tests",
    "group": "tests",
-   "value": 75,
+   "value": 84,
    "source": "services/shop/test/*.test.js"
   },
   {
    "name": "academy unit tests",
    "group": "tests",
-   "value": 285,
-   "source": "services/academy/tests/test_academy.py (285 passed, 0 skipped)"
+   "value": 309,
+   "source": "services/academy/tests/test_academy.py (309 passed, 0 skipped)"
   },
   {
    "name": "launcher tests",
@@ -375,8 +375,8 @@
   {
    "name": "whole test run",
    "group": "tests",
-   "value": 708,
-   "source": "./nexamart2 test: TOTAL: 708 passed, 0 failed, 0 skipped"
+   "value": 774,
+   "source": "./nexamart2 test: TOTAL: 774 passed, 0 failed, 0 skipped"
   },
   {
    "name": "validator unit tests",
@@ -387,8 +387,8 @@
   {
    "name": "all end-to-end tests",
    "group": "tests",
-   "value": 296,
-   "source": "tests/e2e (296 passed in the full ./nexamart2 test run)"
+   "value": 329,
+   "source": "tests/e2e (329 passed in the full ./nexamart2 test run)"
   }
  ]
 }

@@ -59,6 +59,9 @@ curl -b 'nexamart2_sid=…' 'https://www.nexamart2.example/api/v2/me/pickups'</p
     <dt>Schema</dt><dd>Introspection is on: point GraphiQL, Insomnia or Postman at the endpoint.</dd>
     <dt>Signing in</dt><dd>The website's session cookie (<code>nexamart2_sid</code>), or <code>signInWithDevice</code> from the app.</dd>
     <dt>Mobile app</dt><dd>The NexaMart2 app uses <code>POST /graphql/app</code>, which serves the app only and does not answer introspection.</dd>
+    <dt>Hub API</dt><dd><code>POST /graphql/hub</code>: gift registries, wishlists, reviewer rewards, trade quotes and Seller Hub
+      dashboard widgets. Introspection is on; batches as above.</dd>
+    <dt>Store tablets</dt><dd>The tablets in our stores use <code>POST /graphql/stores</code> (stock and restocks; no introspection).</dd>
   </dl>
   <p>Try it:</p>
   <pre class="dev-code">curl -H 'Content-Type: application/json' \

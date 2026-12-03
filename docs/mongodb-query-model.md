@@ -50,7 +50,7 @@ Other rules used in the labs:
 | Unguarded property access | Throws, and the query fails | `TypeError: can't access property "pin", this.pos is undefined` | the error-based oracle in BLIND-02 |
 | `--noscripting` | `$where` refused (`Location6108304`) | `noscripting_where` | what production should do |
 
-NexaMart2 keeps server-side JavaScript enabled because four labs need it, and disables the JavaScript JIT
+NexaMart2 keeps server-side JavaScript enabled because five labs need it, and disables the JavaScript JIT
 (`--setParameter disableJavaScriptJIT=true`). The secure build never uses server-side JavaScript, so it would run
 unchanged with `security.javascriptEnabled: false`. A future MongoDB major version may remove these operators;
 the range pins 8.0.38 for that reason.

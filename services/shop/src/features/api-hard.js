@@ -294,6 +294,21 @@ router.post('/api/v2/seller/integrations/:id/events/search', handle(async (req) 
   return { body: { events: events.map(({ _rev, type, ...rest }) => ({ ...rest, id: rest._id })) } };
 }));
 
+// ================================================================== GQL-INS-04: trade price sheets
+// The last step of the trade quote chain (features/graphql-hub.js): a price sheet opens with its exact access code.
+router.get('/api/v2/price-sheets/:id', handle(async (req) => {
+  signedIn(req, 'customer');
+  const id = V.text(req.params.id, { max: 9, pattern: /^PS-[A-Z0-9]{4,6}$/, message: 'Unknown price sheet.' });
+  const sheet = await req.db.collection('price_sheets').findOne({ _id: { $eq: id } }, opts());
+  if (!sheet) throw new HttpError(404, 'Unknown price sheet.');
+  const code = typeof req.query.code === 'string' ? req.query.code : '';
+  if (!code) throw new HttpError(403, 'A 10-character access code is needed: ?code=<code> (it is on your trade agreement).');
+  if (!sameText(sheet.accessCode, code)) throw new HttpError(403, 'That access code does not open this price sheet.');
+  await observe(req, { feature: 'api.v2.price-sheets', ids: [sheet._id] });
+  return { body: { sheet: { id: sheet._id, accountNo: sheet.accountNo, company: sheet.company, discountPct: sheet.discountPct,
+    contractRef: sheet.contractRef, lines: sheet.lines } } };
+}));
+
 // ================================================================== REST-INS-01: device check and the payroll report
 const DEVICE_TOKEN = /^dt_[0-9a-f]{40}$/;
 const COMPARE = ['payroll_runs_2025', 'payroll_budget'];

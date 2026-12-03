@@ -63,6 +63,14 @@ TARGET_SETS = {
     "SOAP-INS-02": ("refund_account", "The returns analytics joined the refund accounts and returned the Key Accounts refund account."),
     "SOAP-INS-03": ("kad_label", "The label reprint page showed the Key Accounts priority label and its prepaid account."),
     "SOAP-INS-04": ("northwind_signing", "The integration events API returned Northwind Pottery's webhook signing key."),
+    "GQL-VH-01": ("private_registry", "The hub API confirmed the private registry's extracted passcode past the check limits."),
+    "GQL-VH-02": ("private_wishlists", "The wishlist search returned other customers' private wishlists."),
+    "GQL-VH-03": ("restock_override", "The store tablets API confirmed Harbourfront's restock override code."),
+    "GQL-VH-04": ("dalia_points", "Reviewer rewards transferred Dalia Ferreira's points with her extracted transfer PIN."),
+    "GQL-INS-01": ("black_friday_sheet", "The campaign report joined the embargoed Black Friday price sheet and its release code."),
+    "GQL-INS-02": ("registry_fund", "The registry page showed the private registry's gift-card fund and its redeem code."),
+    "GQL-INS-03": ("northwind_payout_account", "The Seller Hub dashboard showed Northwind Pottery's payout account statements."),
+    "GQL-INS-04": ("harbour_sheet", "The price sheet API returned Harbour Hotels Group's trade price sheet."),
 }
 
 

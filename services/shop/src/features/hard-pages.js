@@ -12,6 +12,7 @@ const U = require('../util');
 const { requireUser, requireRole, ensureSession, saveSession } = require('../context');
 const hard = require('./api-hard');
 const returns = require('./soap-returns');
+const hub = require('./graphql-hub');
 
 const router = express.Router();
 const opts = () => ({ maxTimeMS: config.maxQueryMs });
@@ -170,6 +171,46 @@ router.get('/seller/integrations', requireUser('seller'), async (req, res) => {
   const erp = await req.db.collection('partners').findOne({ sellerId: { $eq: req.user.sellerId }, role: 'seller', active: true }, opts());
   res.render('seller/integrations.njk', { title: 'Integrations | Seller Hub', integrations,
     erp: erp ? { username: erp.username, password: erp.wsPassword } : null });
+});
+
+// ------------------------------------------------------------------ gift registries (GQL-VH-01, GQL-INS-02)
+// The registry page lists public registries with the hub API (registries(search), public/js/registry.js). A private
+// registry opens with the passcode from the invitation card, compared exactly.
+router.get('/registry', (req, res) => res.render('hard/registry.njk', { title: 'Gift registry | NexaMart2' }));
+
+router.get('/registry/open', (req, res) => {
+  const id = typeof req.query.id === 'string' ? req.query.id.trim().toUpperCase() : '';
+  const passcode = typeof req.query.passcode === 'string' ? req.query.passcode.trim() : '';
+  if (!/^REG-[0-9]{4}$/.test(id)) return res.redirect(303, '/registry');
+  return res.redirect(303, `/registry/${id}${passcode ? `?passcode=${encodeURIComponent(passcode)}` : ''}`);
+});
+
+router.get('/registry/:id', async (req, res) => {
+  const id = /^REG-[0-9]{4}$/.test(req.params.id) ? req.params.id : null;
+  const registry = id ? await req.db.collection('registries').findOne({ id: { $eq: id } }, opts()) : null;
+  if (!registry) return res.status(404).render('hard/registry-page.njk', { title: 'Gift registry | NexaMart2', missing: true });
+  const title = `${registry.couple} | NexaMart2 Gift registry`;
+  if (registry.visibility !== 'private') return res.render('hard/registry-page.njk', { title, registry });
+  const passcode = typeof req.query.passcode === 'string' ? req.query.passcode : '';
+  if (!passcode || !sameText(registry.passcode, passcode)) {
+    return res.status(passcode ? 403 : 200).render('hard/registry-page.njk', { title, registry, locked: true,
+      error: passcode ? 'That passcode does not open this registry.' : null });
+  }
+  await observe(req, { feature: 'registry.fund', ids: [registry._id] });
+  return res.render('hard/registry-page.njk', { title, registry, fund: registry.fund || null });
+});
+
+// ------------------------------------------------------------------ the merchandising report (GQL-INS-01)
+router.get('/admin/merchandising', requireRole('catalog_manager'), (req, res) => {
+  res.render('hard/merchandising.njk', { title: 'Merchandising | NexaMart2 Back office' });
+});
+
+// ------------------------------------------------------------------ the Seller Hub dashboard (GQL-INS-03)
+router.get('/seller/dashboard', requireUser('seller'), async (req, res) => {
+  const widgets = await hub.widgetsFor(req, req.user);
+  const ids = widgets.flatMap((w) => w.rows.map((r) => r._id));
+  if (ids.length) await observe(req, { feature: 'seller.dashboard', ids });
+  res.render('seller/dashboard.njk', { title: 'Dashboard | Seller Hub', widgets });
 });
 
 module.exports = router;

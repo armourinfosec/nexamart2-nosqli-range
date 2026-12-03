@@ -328,6 +328,141 @@ def soap_ins04(h: HardData) -> None:
             h.targets["northwind_signing"] = [signing["_id"]]
 
 
+# ---------------------------------------------------------------------------------------------------- GraphQL
+def _customer(data: dict, email: str) -> dict:
+    return next(u for u in data["users"] if u.get("emailLower") == email or u.get("email") == email)
+
+
+REGISTRY_ITEMS = ["Stand mixer", "Linen bedding set", "Espresso machine", "Cast-iron casserole", "Wine glasses (6)",
+                  "Picnic hamper", "Bread maker", "Bath towel set"]
+PRIVATE_REGISTRY = "REG-5208"
+
+
+def _registries(h: HardData, seed_no: int, private_id: str, couple: str) -> dict:
+    """Gift registries: three public ones and one private one, opened with an 8-character passcode."""
+    rng = random.Random(seed.SEED + seed_no)
+    rows = []
+    for rid, names, event in (("REG-3141", "Avery & Sam Lindqvist", "Wedding"), ("REG-3307", "The Okoro family", "New home"),
+                              ("REG-4420", "Mia Castellano", "Baby shower")):
+        rows.append({"_id": ObjectId(), "id": rid, "couple": names, "event": event, "visibility": "public",
+                     "date": (EPOCH + timedelta(days=rng.randrange(20, 200))).strftime("%Y-%m-%d"),
+                     "items": rng.sample(REGISTRY_ITEMS, 4), "passcode": None})
+    private = {"_id": ObjectId(), "id": private_id, "couple": couple, "event": "Wedding", "visibility": "private",
+               "date": (EPOCH + timedelta(days=rng.randrange(20, 200))).strftime("%Y-%m-%d"),
+               "items": rng.sample(REGISTRY_ITEMS, 5), "passcode": code(8),
+               "fund": {"name": "Honeymoon gift-card fund", "balanceCents": 248000, "redeemCode": "NM2F-" + code(12)}}
+    h.add("registries", rows + [private])
+    return private
+
+
+def gql_vh01(h: HardData) -> None:
+    private = _registries(h, 301, PRIVATE_REGISTRY, "Dalia Ferreira & Jonas Lund")
+    h.targets["private_registry"] = [str(private["_id"])]
+
+
+WISHLIST_NAMES = ["Kitchen refresh", "Birthday ideas", "Home office", "Camping trip", "Reading corner", "Gifts for Dad"]
+
+
+def gql_vh02(h: HardData, data: dict) -> None:
+    """Wishlists: public ones of several customers, and private ones that only their owners see."""
+    rng = random.Random(seed.SEED + 302)
+    customers = [u for u in data["users"] if u.get("type") == "customer"][:12]
+    rows = []
+    for i, u in enumerate(customers):
+        for j in range(2):
+            rows.append({"_id": ObjectId(), "ownerId": u["_id"], "ownerName": f"{u['name']['first']} {u['name']['last'][0]}.",
+                         "ownerCity": rng.choice(["Easton", "Cedar Falls", "Valden", "Brookfield", "Kowhai Bay"]),
+                         "name": rng.choice(WISHLIST_NAMES), "visibility": "private" if (i + j) % 3 == 0 else "public",
+                         "items": rng.randrange(2, 12)})
+    h.add("wishlists", rows)
+    jordan = _customer(data, "jordan.blake@example.net")["_id"]
+    h.targets["private_wishlists"] = [str(r["_id"]) for r in rows if r["visibility"] == "private" and r["ownerId"] != jordan]
+
+
+def redis_gql_vh03() -> list[tuple[str, dict]]:
+    """Store restock overrides (store tablets): the 6-character code is part of the key name."""
+    out = []
+    for store in ("S-01", "S-02", "S-03", "S-04", "S-05"):
+        out.append((f"restock:{store}:{code(6)}", {"id": f"restock:{store}", "store": store}))
+    return out
+
+
+def gql_vh04(h: HardData, data: dict) -> None:
+    """Reviewer rewards: members, their nicknames, review counts and 6-digit points-transfer PINs."""
+    rng = random.Random(seed.SEED + 304)
+    rows = []
+    for email in ("dalia.ferreira@example.org", "jordan.blake@example.net"):
+        u = _customer(data, email)
+        rows.append({"_id": ObjectId(), "userId": u["_id"], "name": f"{u['name']['first']} {u['name']['last']}",
+                     "nickname": {"dalia.ferreira@example.org": "dalia.f", "jordan.blake@example.net": "jordanb"}[email],
+                     "reviews": 214 if email.startswith("dalia") else 3, "helpfulVotes": 1890 if email.startswith("dalia") else 4,
+                     "points": 48200 if email.startswith("dalia") else 300, "transferPin": f"{secrets.randbelow(10 ** 6):06d}"})
+    for i in range(6):
+        rows.append({"_id": ObjectId(), "userId": ObjectId(), "name": f"Member {i + 1}", "nickname": f"reviewer{rng.randrange(100, 999)}",
+                     "reviews": rng.randrange(1, 60), "helpfulVotes": rng.randrange(0, 300), "points": rng.randrange(100, 6000),
+                     "transferPin": f"{secrets.randbelow(10 ** 6):06d}"})
+    h.add("reviewers", rows)
+    h.targets["dalia_points"] = [str(rows[0]["_id"])]
+
+
+def gql_ins01(h: HardData, data: dict) -> None:
+    """The deprecated staff sign-in's legacy digests, campaign sales and the confidential Black Friday price sheet."""
+    rng = random.Random(seed.SEED + 305)
+    h.add("staff_digests", [{"_id": ObjectId(), "username": u, "digest": secrets.token_hex(20)}
+                            for u in ("priya.raman", "aisha.khan", "grace.lin")])
+    weeks = [f"2026-W{w:02d}" for w in range(36, 46)]
+    h.add("campaign_sales", [{"_id": ObjectId(), "campaign": c, "week": w, "channel": rng.choice(["web", "app", "store"]),
+                              "region": rng.choice(["NA-East", "NA-West", "EU", "APAC"]), "orders": rng.randrange(20, 400),
+                              "revenueCents": rng.randrange(50000, 2000000), "sheet": "PS-BF26" if c == "black-friday-2026" else "PS-AUT26"}
+                             for c in ("autumn-2026", "black-friday-2026") for w in weeks])
+    sheets = h.add("price_sheets", [
+        {"_id": "PS-AUT26", "name": "Autumn 2026", "status": "released", "releaseCode": None, "lines": 140},
+        {"_id": "PS-BF26", "name": "Black Friday 2026 (confidential until release)", "status": "embargoed",
+         "releaseCode": "BF26-" + code(10), "lines": 312}])
+    h.targets["black_friday_sheet"] = [sheets[1]["_id"]]
+
+
+def gql_ins02(h: HardData) -> None:
+    private = _registries(h, 306, "REG-7731", "Noor Haddad & Eli Brandt")
+    h.targets["registry_fund"] = [str(private["_id"])]
+
+
+PAYOUT_SELLERS = (("S-1043", "Copperleaf Home", "CPLH"), ("S-1102", "Bluebird Ceramics", "BLBC"), ("S-1187", "Northwind Pottery", "NWPT"))
+
+
+def gql_ins03(h: HardData) -> None:
+    """Payout account statements in Seller Hub (CouchDB) and the dashboard's view over them."""
+    rng = random.Random(seed.SEED + 307)
+    for sid, name, bank in PAYOUT_SELLERS:
+        account = f"GB{secrets.randbelow(90) + 10} {bank} {secrets.randbelow(10 ** 6):06d} {secrets.randbelow(10 ** 8):08d}"
+        for m in range(1, 7):
+            doc = {"_id": f"{sid}:payacct-2026-{m:02d}", "type": "payout_statement", "seller_id": sid, "seller_name": name,
+                   "period": f"2026-{m:02d}", "amount": rng.randrange(80000, 900000) / 100, "payout_account": account}
+            h.couch.append(doc)
+            if sid == "S-1187":
+                h.targets.setdefault("northwind_payout_account", []).append(doc["_id"])
+    h.couch.append({"_id": "_design/dashboard", "options": {"partitioned": False}, "views": {"payouts_by_seller_period": {
+        "map": "function (doc) { if (doc.type === 'payout_statement') { emit([doc.seller_id, doc.period], doc.amount); } }"}}})
+
+
+def gql_ins04(h: HardData, data: dict) -> None:
+    """Trade accounts, their quotes' price sheets and the sheets' 10-character access codes."""
+    jordan = _customer(data, "jordan.blake@example.net")
+    others = [u for u in data["users"] if u.get("type") == "customer" and u.get("company") and u["_id"] != jordan["_id"]][:3]
+    accounts = [{"_id": ObjectId(), "accountNo": "TA-1001", "userId": jordan["_id"], "company": "Blake & Moss Studio",
+                 "tier": "Studio", "priceSheet": "PS-" + code(6)}]
+    for i, (u, company) in enumerate(zip(others, ["Harbour Hotels Group", "Aldermoor Offices", "Quill & Co Workspaces"])):
+        accounts.append({"_id": ObjectId(), "accountNo": f"TA-{2040 + i * 17}", "userId": u["_id"], "company": company,
+                         "tier": "Enterprise" if i == 0 else "Business", "priceSheet": "PS-" + code(6)})
+    h.add("trade_accounts", accounts)
+    sheets = h.add("price_sheets", [{"_id": a["priceSheet"], "accountNo": a["accountNo"], "company": a["company"],
+                                     "accessCode": code(10), "discountPct": 12 if a["tier"] == "Studio" else 31,
+                                     "contractRef": f"TRD-{secrets.randbelow(10 ** 8):08d}", "lines": 120 + i * 40}
+                                    for i, a in enumerate(accounts)])
+    h.targets["harbour_sheet"] = [sheets[1]["_id"]]
+    h.facts["jordan_sheet_code"] = sheets[0]["accessCode"]
+
+
 # ---------------------------------------------------------------------------------------------------- per lab
 def for_lab(lab: str, data: dict) -> HardData:
     """This instance's extra data. The live store gets the parts a normal visitor sees."""
@@ -363,6 +498,22 @@ def for_lab(lab: str, data: dict) -> HardData:
         h.targets["kad_label"] = [KAD_LABEL]
     if lab == "SOAP-INS-04":
         soap_ins04(h)
+    if lab == "GQL-VH-01":
+        gql_vh01(h)
+    if lab == "GQL-VH-02":
+        gql_vh02(h, data)
+    if lab == "GQL-VH-03":
+        h.targets["restock_override"] = ["restock:S-03"]
+    if lab == "GQL-VH-04":
+        gql_vh04(h, data)
+    if lab == "GQL-INS-01":
+        gql_ins01(h, data)
+    if lab == "GQL-INS-02":
+        gql_ins02(h)
+    if lab == "GQL-INS-03":
+        gql_ins03(h)
+    if lab == "GQL-INS-04":
+        gql_ins04(h, data)
     return h
 
 
@@ -371,4 +522,6 @@ def redis_for(lab: str) -> list[tuple[str, dict]]:
         return redis_rest_ins03(lab == LIVE)
     if lab == "SOAP-INS-03":
         return redis_soap_ins03()
+    if lab == "GQL-VH-03":
+        return redis_gql_vh03()
     return []

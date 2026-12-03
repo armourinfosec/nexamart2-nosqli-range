@@ -178,6 +178,12 @@ function hardPaths() {
         requestBody: body(obj({ filter: obj({ status: { type: 'string', enum: ['delivered', 'retrying'] } }) })),
         responses: { 200: JSON_OK(obj({ events: { type: 'array', items: { type: 'object' } } })), 400: ERROR, 401: ERROR, 404: ERROR } },
     },
+    '/price-sheets/{id}': {
+      get: { summary: 'Trade customers: a trade price sheet, opened with its access code', operationId: 'priceSheet', tags: ['Trade'], security: COOKIE,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', example: 'PS-AB12CD' } },
+          { name: 'code', in: 'query', required: true, schema: { type: 'string', pattern: '^[A-Z0-9]{10}$' } }],
+        responses: { 200: JSON_OK(obj({ sheet: { type: 'object' } })), 401: ERROR, 403: ERROR, 404: ERROR } },
+    },
     '/lockers/{store}': {
       get: { summary: 'Pickup lockers at a store', operationId: 'storeLockers', tags: ['Stores'],
         parameters: [{ name: 'store', in: 'path', required: true, schema: { type: 'string', example: 'S-01' } }],

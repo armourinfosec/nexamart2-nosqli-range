@@ -16,7 +16,9 @@ PAGES = ["/", "/products", "/products/aurora-x2-espresso-machine-ax2-esp", "/sea
          "/partners", "/admin/login", "/store/pos", "/cart", "/no-such-page", "/developers", "/api/v2/openapi.json",
          "/api/v2/openapi.internal.json", "/soap/FulfilmentService?wsdl", "/soap/FulfilmentService", "/marketplace", "/graphql",
          "/graphql/app", "/robots.txt", "/partners/join", "/stores/lockers", "/partners/portal", "/ops/returns",
-         "/returns/labels/reprint", "/soap/ReturnsService?wsdl", "/soap/ReturnsService?wsdl=ops", "/soap/SellerSyncService?wsdl"]
+         "/returns/labels/reprint", "/soap/ReturnsService?wsdl", "/soap/ReturnsService?wsdl=ops", "/soap/SellerSyncService?wsdl",
+         "/registry", "/registry/REG-3141", "/static/js/registry.js", "/graphql/hub", "/graphql/stores", "/admin/merchandising",
+         "/seller/dashboard"]
 
 
 @pytest.mark.parametrize("build", ["vulnerable", "secure"])

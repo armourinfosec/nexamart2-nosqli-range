@@ -1,0 +1,27 @@
+{% extends "layout.njk" %}
+{% block content %}
+<p class="eyebrow">NexaMart2 Gift registry</p>
+{% if missing %}
+<h1>Registry not found</h1>
+<p class="muted">Check the registry number on your invitation card. <a href="/registry">Find a registry</a></p>
+{% else %}
+<h1>{{ registry.couple }}</h1>
+<p class="muted">{{ registry.event }} · {{ registry.date }}</p>
+{% if locked %}
+{% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+<form method="get" action="/registry/{{ registry.id }}" class="panel narrow">
+  <p>This registry is private. Enter the passcode from your invitation card.</p>
+  <label>Passcode <input name="passcode" autocomplete="off" required></label>
+  <button class="btn">Open registry</button>
+</form>
+{% else %}
+<section class="panel"><h2>Gift list</h2><ul id="registry-items">{% for item in registry.items %}<li>{{ item }}</li>{% endfor %}</ul></section>
+{% if fund %}
+<section class="panel" id="registry-fund"><h2>{{ fund.name }}</h2>
+  <p>Balance {{ fund.balanceCents | money }}. Redeem code for the couple: <code id="fund-redeem">{{ fund.redeemCode }}</code></p>
+  <p class="muted small">Guests add to the fund at checkout; the couple redeems it as NexaMart2 gift cards.</p>
+</section>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

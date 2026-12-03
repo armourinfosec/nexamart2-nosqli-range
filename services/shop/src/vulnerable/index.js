@@ -66,4 +66,12 @@ module.exports = {
   'SOAP-INS-02': require('./soapins02-ops-analytics'),
   'SOAP-INS-03': require('./soapins03-label-queues'),
   'SOAP-INS-04': require('./soapins04-seller-sync'),
+  'GQL-VH-01': require('./gqlvh01-fragment-count'),
+  'GQL-VH-02': require('./gqlvh02-safe-filter'),
+  'GQL-VH-03': require('./gqlvh03-restock-classes'),
+  'GQL-VH-04': require('./gqlvh04-nickname-where'),
+  'GQL-INS-01': require('./gqlins01-staff-digest'),
+  'GQL-INS-02': require('./gqlins02-registry-where'),
+  'GQL-INS-03': require('./gqlins03-widget-range'),
+  'GQL-INS-04': require('./gqlins04-trade-quote'),
 };

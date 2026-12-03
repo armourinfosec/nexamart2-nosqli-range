@@ -23,6 +23,7 @@ LAB_IDS = (
     # Very Hard and Insane API labs (templates/hard-labs.md)
     "REST-VH-01", "REST-VH-02", "REST-VH-03", "REST-VH-04", "REST-INS-01", "REST-INS-02", "REST-INS-03", "REST-INS-04",
     "SOAP-VH-01", "SOAP-VH-02", "SOAP-VH-03", "SOAP-VH-04", "SOAP-INS-01", "SOAP-INS-02", "SOAP-INS-03", "SOAP-INS-04",
+    "GQL-VH-01", "GQL-VH-02", "GQL-VH-03", "GQL-VH-04", "GQL-INS-01", "GQL-INS-02", "GQL-INS-03", "GQL-INS-04",
 )
 
 CATEGORIES = {
