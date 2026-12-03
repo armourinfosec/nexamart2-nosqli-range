@@ -1,0 +1,9 @@
+{% extends "layout.njk" %}
+{% block content %}
+<h1>Locker {{ parcel.store }} · {{ parcel.locker }} is open</h1>
+<div class="panel">
+  <p>Parcel <b>{{ parcel.id }}</b>: {{ parcel.contents }}</p>
+  {% if parcel.handoverPin %}<p>Courier handover PIN: <code id="handover-pin">{{ parcel.handoverPin }}</code> (give it to the night courier on collection)</p>{% endif %}
+  <p class="muted">Close the door when you have your parcel.</p>
+</div>
+{% endblock %}

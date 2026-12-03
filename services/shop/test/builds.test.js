@@ -19,7 +19,7 @@ function loaded(build) {
 
 test('the secure build does not load src/vulnerable/', () => {
   assert.equal(loaded('secure'), 0);
-  assert.ok(loaded('vulnerable') >= 47);
+  assert.ok(loaded('vulnerable') >= 55);
 });
 
 test('dispatch() only returns a vulnerable implementation for the bound lab in vulnerable mode', () => {

@@ -24,7 +24,8 @@
     {% if preparing %}<span class="badge b-preparing">Preparing</span>{% endif %}
     <span class="badge b-cat">{{ lab.category_label }}</span>
     {% if lab.technique_label %}<span class="badge b-cat">{{ lab.technique_label }}</span>{% endif %}
-    <span class="badge b-{{ lab.difficulty | lower }}">{{ lab.difficulty }}</span>
+    {% for label in lab.chain_labels %}<span class="badge b-cat">{{ label }}</span>{% endfor %}
+    <span class="badge b-{{ lab.difficulty_class }}">{{ lab.difficulty }}</span>
     <span class="badge b-cwe">{{ lab.cwe.primary }}</span>
     {% for cwe in lab.related_cwes %}<span class="badge b-cwe">{{ cwe }}</span>{% endfor %}
     <span class="badge b-cat">{{ lab.engine_label }}</span>
@@ -47,11 +48,12 @@
         <dt>Entry point</dt><dd><code>{{ lab.api_entry | on_shop }}</code></dd>{% endif %}
         <dt>Application route</dt><dd><code>{{ lab.application.route }}</code></dd>
         <dt>Feature</dt><dd>{{ lab.application.feature }}</dd>
-        <dt>Vulnerable input</dt><dd><code>{{ lab.application.vulnerable_parameter }}</code>{% if lab.application.other_parameters %} <span class="muted">(also sent: {% for p in lab.application.other_parameters %}<code>{{ p }}</code>{{ ', ' if not loop.last }}{% endfor %})</span>{% endif %}</dd>
+        {% if lab.hard %}<dt>Vulnerable input</dt><dd class="muted">Not named at this level: finding it is part of the lab.</dd>
+        {% else %}<dt>Vulnerable input</dt><dd><code>{{ lab.application.vulnerable_parameter }}</code>{% if lab.application.other_parameters %} <span class="muted">(also sent: {% for p in lab.application.other_parameters %}<code>{{ p }}</code>{{ ', ' if not loop.last }}{% endfor %})</span>{% endif %}</dd>{% endif %}
         <dt>Completion condition</dt><dd>{{ lab.completion.condition | inline }}</dd>
         <dt>How completion is observed</dt><dd>{{ lab.completion.evidence | inline }}</dd>
         <dt>Engine</dt><dd>{{ lab.engine_version }}</dd>
-        <dt>Query context</dt><dd>{{ lab.application.query_context | inline }}</dd>
+        {% if not lab.hard %}<dt>Query context</dt><dd>{{ lab.application.query_context | inline }}</dd>{% endif %}
       </dl>
     </section>
 

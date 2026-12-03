@@ -12,16 +12,22 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import string
+import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 
 import pytest
+import yaml
 
 from conftest import ADMIN_EMAIL, AFFILIATE, JORDAN, SELLER, SHOP, V, Shop, csrf_of
 
 from nexamart2_validator.labs import LAB_IDS
+
+LABS_DIR = os.environ.get("NEXAMART2_LABS_DIR", "/srv/labs")
 
 NEW_ADMIN_PW = "Takeover-Pass-2026!"
 CODE_ALPHABET = sorted("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
@@ -815,6 +821,35 @@ EXPLOITS = {
 }
 
 
+# ------------------------------------------------------------------------------- Very Hard and Insane labs
+def solution_script(lab):
+    """The last step of the lab's walkthrough: the complete solution script the learner is given."""
+    with open(f"{LABS_DIR}/{lab}/lab-manifest.yaml", encoding="utf-8") as fh:
+        steps = yaml.safe_load(fh)["solution"]["walkthrough"]
+    code = steps[-1].get("code", "")
+    assert "NM2_COOKIE" in code and "requests" in code, f"{lab}: the last walkthrough step is not the solution script"
+    return code
+
+
+def x_script(c, f, mode):
+    """Runs the walkthrough's own solution script against this lab instance and build, as a learner would (the
+    launch cookies of the session the test opened). In the vulnerable build it must finish and solve the lab; in
+    the patched build it must stop with an error, blocked at its first injection."""
+    cookie = "; ".join(f"{k}={c.cookies.get(k)}" for k in ("nexamart2_lab", "nexamart2_build"))
+    started = time.time()
+    out = subprocess.run([sys.executable, "-c", solution_script(c.lab)], env={**os.environ, "NM2_SHOP": SHOP, "NM2_COOKIE": cookie},
+                         capture_output=True, text=True, timeout=300)
+    assert time.time() - started < 300
+    if mode == "vulnerable":
+        assert out.returncode == 0, f"solution script failed: {out.stdout[-600:]} {out.stderr[-1200:]}"
+    else:
+        assert out.returncode != 0, f"the solution script finished against the patched build: {out.stdout[-600:]}"
+
+
+HARD_LABS = [lab for lab in LAB_IDS if "-VH-" in lab or "-INS-" in lab]
+EXPLOITS.update({lab: x_script for lab in HARD_LABS})
+
+
 # ====================================================================================================== benign use
 def search_filters(c, category):
     """What each build's own search page sends (see public/js/search.js)."""
@@ -935,6 +970,38 @@ BENIGN.update({
     "GQL-08": lambda c, f: gql(c, '{ earlyAccess(code: "AAAAAA") }'),
 })
 
+
+def b_restvh02(c, f):
+    assert c.page("/api/v2/partner/ping").status_code == 401
+    r = c.get(SHOP + "/api/v2/partner/ping", headers={"X-Api-Key": "pk_live_northbound." + "0" * 32}, timeout=30)
+    assert r.status_code == 401 and "not valid" in r.json()["error"]
+
+
+def b_restins02(c, f):
+    assert "Partner with us" in c.page("/partners/join").text
+    r = c.api("/api/v2/partners/onboarding/session", {"partnerCode": "NBF-0000", "otp": "000000"})
+    assert r.status_code == 401, r.text
+
+
+def b_restins04(c, f):
+    c.login(*JORDAN)
+    address = c.page("/api/v2/me/addresses").json()["addresses"][0]["id"]
+    r = c.request("POST", f"{SHOP}/api/v2/me/addresses/{address}", json={"zone": {"postcodePrefix": "021", "district": "Easton central"}},
+                  headers={"X-HTTP-Method-Override": "PATCH"}, timeout=30)
+    assert r.status_code == 200 and r.json()["zone"]["postcodePrefix"] == "021", r.text
+
+
+BENIGN.update({
+    "REST-VH-01": lambda c, f: c.api("/api/v2/stores/stock", {"sku": "AX2-MILK", "store": "S-02"}),
+    "REST-VH-02": b_restvh02,
+    "REST-VH-03": lambda c, f: c.page("/api/v2/search", params={"q": "lamp"}),
+    "REST-VH-04": lambda c, f: (c.login(*SELLER), c.api("/api/v2/seller/listings/exists", {"match": {"sku": "CPL-107"}})),
+    "REST-INS-01": lambda c, f: c.api("/api/v2/devices/verify", {"email": JORDAN[0], "token": "dt_" + "0" * 40}),
+    "REST-INS-02": b_restins02,
+    "REST-INS-03": lambda c, f: c.page("/api/v2/lockers/S-01"),
+    "REST-INS-04": b_restins04,
+})
+
 BENIGN_CHECK = {
     "OPR-02": lambda c: "Discount (WELCOME10)" in c.page("/cart").text,
     "OPR-03": lambda c: "Customers" in c.page("/admin/customers").text,
@@ -966,6 +1033,17 @@ BENIGN_CHECK = {
     "GQL-06": lambda c: {s["id"][:7] for v in gql(c, VIEWS)["data"]["me"]["statementViews"] for s in v["statements"]} == {"S-1043:"},
     "GQL-07": lambda c: all(isinstance(r["name"], str) for r in gql(c, RELATED)["data"]["product"]["related"]),
     "GQL-08": lambda c: gql(c, '{ earlyAccess(code: "AAAAAA") }')["data"]["earlyAccess"] is False,
+    "REST-VH-01": lambda c: [r["store"] for r in c.api("/api/v2/stores/stock", {"sku": "AX2-MILK", "store": "S-02"}).json()["stock"]] == ["S-02"],
+    "REST-VH-02": lambda c: "SDK 1.x" in c.get(SHOP + "/api/v2/partner/ping", headers={"X-Api-Key": "x"}, timeout=30).json()["error"],
+    "REST-VH-03": lambda c: (lambda d: d["count"] > 0 and {p["status"] for p in d["results"]} == {"published"})(
+        c.page("/api/v2/search", params={"q": "lamp"}).json()),
+    "REST-VH-04": lambda c: c.api("/api/v2/seller/listings/exists", {"match": {"sku": "CPL-107"}}).json() == {"exists": True}
+    and all(l["id"].startswith("S-1043:") for l in c.page("/api/v2/seller/listings").json()["listings"]),
+    "REST-INS-01": lambda c: c.api("/api/v2/devices/verify", {"email": JORDAN[0], "token": "dt_" + "0" * 40}).json() == {"trusted": False}
+    and "Disallow: /admin/payroll" in c.page("/robots.txt").text,
+    "REST-INS-03": lambda c: {l["store"] for l in c.page("/api/v2/lockers/S-01").json()["lockers"]} == {"S-01"}
+    and c.page("/api/v2/lockers/S-01/01/check", params={"code": "AAAAAA"}).json() == {"valid": False},
+    "REST-INS-04": lambda c: "Same-day courier available from Easton depot (D-01)" in c.page("/account/delivery").text,
 }
 
 

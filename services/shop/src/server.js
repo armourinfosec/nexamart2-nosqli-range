@@ -56,8 +56,10 @@ app.get('/favicon.ico', (req, res) => res.redirect(301, '/static/img/nexamart2-m
 // The customer verification API reads its own body (Extended JSON), so it is mounted before the JSON parser.
 app.use(context.middleware());
 app.use('/api/customers/search', express.text({ type: '*/*', limit: '16kb' }), require('./features/verify'));
-app.use(express.json({ limit: '100kb', strict: true }));
-app.use(express.urlencoded({ extended: true, limit: '32kb', parameterLimit: 200 }));
+// The API edge rule set in front of /api/v2/stores/ reads the raw request bytes, as a WAF would (features/api-hard.js).
+const keepRaw = (req, res, buf) => { if (req.path.startsWith('/api/v2/stores/')) req.rawBody = buf.toString('latin1'); };
+app.use(express.json({ limit: '100kb', strict: true, verify: keepRaw }));
+app.use(express.urlencoded({ extended: true, limit: '32kb', parameterLimit: 200, verify: keepRaw }));
 // The app API (/api/v1, /api/v2, the Developers page) has its own rule for bodies that are not JSON (features/api.js);
 // the partner SOAP service (/soap/FulfilmentService) reads its own XML body and authenticates with WS-Security;
 // the GraphQL API (/graphql, /graphql/app) takes JSON only.
@@ -86,7 +88,7 @@ app.get('/session/end', (req, res) => {
   res.redirect(303, '/');
 });
 
-for (const name of ['storefront', 'cart', 'account', 'support', 'partners', 'seller', 'admin', 'drops', 'pos']) {
+for (const name of ['storefront', 'cart', 'account', 'support', 'partners', 'seller', 'admin', 'drops', 'pos', 'hard-pages']) {
   app.use(require(`./features/${name}`));
 }
 

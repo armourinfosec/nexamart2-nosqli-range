@@ -1,0 +1,27 @@
+{% extends "admin/layout.njk" %}
+{% block content %}
+<h1>Payroll</h1>
+<p class="muted">Monthly payroll by department. Compare a month with the same month last year or with the budget.</p>
+<form id="payroll-form" class="panel" data-api="/api/v2/staff/payroll/report">
+  <div class="row2">
+    <label>Month <select name="period">{% for p in periods %}<option>{{ p }}</option>{% endfor %}</select></label>
+    <label>Compare with <select name="compareWith"><option value="">Nothing</option><option value="payroll_runs_2025">Same month, 2025</option><option value="payroll_budget">Budget</option></select></label>
+  </div>
+  <details><summary>Custom comparison (BI connector)</summary>
+    <p class="muted">Paste a comparison spec exported from the BI connector, for example
+      <code>{"coll": "payroll_budget", "pipeline": [{"$match": {"period": "2026-03"}}]}</code>. It replaces the choice above.</p>
+    <label>Spec <textarea name="spec" rows="3" spellcheck="false"></textarea></label>
+  </details>
+  <button class="btn small">Run report</button>
+  <p id="payroll-status" class="muted" role="status"></p>
+</form>
+<table class="tbl" id="payroll-rows"><thead><tr><th>Source</th><th>Department</th><th>Headcount</th><th>Gross</th></tr></thead><tbody></tbody></table>
+<h2 class="section">Data sources</h2>
+<table class="tbl"><thead><tr><th>Collection</th><th>Holds</th><th>Access</th></tr></thead><tbody>
+<tr><td><code>payroll_runs</code></td><td>2026 payroll runs by department</td><td>Finance managers</td></tr>
+<tr><td><code>payroll_runs_2025</code></td><td>2025 payroll runs (comparison)</td><td>Finance managers</td></tr>
+<tr><td><code>payroll_budget</code></td><td>2026 payroll budget (comparison)</td><td>Finance managers</td></tr>
+<tr><td><code>payroll_vault</code></td><td>BACS payroll export key, pension provider upload token</td><td>Finance systems only, not in reports</td></tr>
+</tbody></table>
+{% endblock %}
+{% block scripts %}<script src="/static/js/payroll.js" defer></script>{% endblock %}

@@ -49,4 +49,13 @@ module.exports = {
   'GQL-06': require('./gql06-statement-views'),
   'GQL-07': require('./gql07-related-lookup'),
   'GQL-08': require('./gql08-early-access'),
+  // Very Hard and Insane API labs
+  'REST-VH-01': require('./restvh01-store-stock'),
+  'REST-VH-02': require('./restvh02-partner-key'),
+  'REST-VH-03': require('./restvh03-fullwidth-search'),
+  'REST-VH-04': require('./restvh04-listing-exists'),
+  'REST-INS-01': require('./restins01-device-payroll'),
+  'REST-INS-02': require('./restins02-onboarding'),
+  'REST-INS-03': require('./restins03-lockers'),
+  'REST-INS-04': require('./restins04-address-zone'),
 };

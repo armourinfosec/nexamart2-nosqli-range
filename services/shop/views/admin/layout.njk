@@ -22,6 +22,7 @@
       <a href="/admin/coupons"{% if path == '/admin/coupons' %} class="on"{% endif %}>Coupons</a>
       <a href="/admin/reports"{% if path.startsWith('/admin/reports') %} class="on"{% endif %}>Reports</a>
       <a href="/admin/analytics"{% if path == '/admin/analytics' %} class="on"{% endif %}>Analytics</a>
+      {% if 'finance_manager' in user.roles or 'administrator' in user.roles %}<a href="/admin/payroll"{% if path == '/admin/payroll' %} class="on"{% endif %}>Payroll</a>{% endif %}
       <a href="/admin/tickets"{% if path == '/admin/tickets' %} class="on"{% endif %}>Support queue</a>
       <a href="/admin/audit"{% if path == '/admin/audit' %} class="on"{% endif %}>Audit log</a>
       <a href="/admin/staff"{% if path == '/admin/staff' %} class="on"{% endif %}>Staff</a>

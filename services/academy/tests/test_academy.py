@@ -198,6 +198,71 @@ def test_api_labs_show_api_category_then_technique_and_their_entry_point(client)
         assert f'<span class="badge b-cat">{lab.technique_label}</span>' in page
 
 
+def test_levels_run_beginner_to_insane_in_bars_filter_badges_and_progress(client):
+    from nexamart2_academy.catalog import DIFFICULTIES
+    assert DIFFICULTIES == ("Beginner", "Intermediate", "Advanced", "Very Hard", "Insane")
+    html = client.get("/").get_data(as_text=True)
+    hero = html[:html.index('id="lab-filters"')]
+    bars = [m for m in re.findall(r'<div class="bar-line"><span>([^<]+)</span>', hero) if m in DIFFICULTIES]
+    assert bars == list(DIFFICULTIES)
+    select = html[html.index('id="f-difficulty"'):]
+    select = select[:select.index("</select>")]
+    assert re.findall(r'<option value="([^"]+)"', select) == list(DIFFICULTIES)
+    for lab in CATALOG.labs:
+        card = html[html.index(f'<span class="lab-num">{lab.id}</span>'):]
+        card = card[:card.index("</a>")]
+        assert f'<span class="badge b-{lab.difficulty_class}">{lab.difficulty}</span>' in card
+    assert {lab.difficulty for lab in CATALOG.labs if lab.hard} == {"Very Hard", "Insane"}
+    progress = client.get("/progress").get_data(as_text=True)
+    assert 'class="badge b-very-hard' in progress and 'class="badge b-insane' in progress
+    css = (ACADEMY_DIR / "nexamart2_academy" / "static" / "academy.css").read_text(encoding="utf-8")
+    assert ".b-very-hard { background: var(--violet-bg); color: var(--violet); }" in css
+    assert ".b-insane { background: var(--insane-bg); color: var(--insane); }" in css and "--insane-bg:" in css
+
+
+@pytest.mark.parametrize("level", ["Very Hard", "Insane"])
+def test_difficulty_filter_takes_the_new_levels(client, level):
+    html = client.get("/", query_string={"difficulty": level}).get_data(as_text=True)
+    cards = re.findall(r'class="card lab-card ([a-z]*)"[^>]*?data-difficulty="([^"]+)"', html)
+    assert len(cards) == len(CATALOG.labs)
+    assert {d for cls, d in cards if cls != "hidden"} == {level}
+
+
+def test_hard_labs_do_not_name_their_vulnerable_input(client):
+    hard = [lab for lab in CATALOG.labs if lab.hard]
+    assert hard
+    for lab in hard:
+        page = client.get(f"/labs/{lab.id}").get_data(as_text=True)
+        details = page[page.index("<h2>Lab details</h2>"):]
+        details = details[:details.index("</section>")]
+        assert "Not named at this level: finding it is part of the lab." in details
+        assert f"<code>{lab.application['vulnerable_parameter']}</code>" not in details
+        assert "<dt>Query context</dt>" not in details
+        assert lab.application["query_context"].lower() not in lab.search_text()
+        for label in lab.chain_labels:
+            assert f'<span class="badge b-cat">{label}</span>' in page
+    assert all(len(lab.data["chain_techniques"]) >= 2 for lab in hard if lab.difficulty == "Insane")
+
+
+def test_hard_levels_are_api_labs_and_insane_labs_name_their_chain(tmp_path):
+    insane = next(lab for lab in CATALOG.labs if lab.difficulty == "Insane")
+    for mutate, expected in ((lambda d: d.pop("chain_techniques"), "chain_techniques"),
+                             (lambda d: d.update(chain_techniques=[d["technique"]]), "chain_techniques"),
+                             (lambda d: d.update(difficulty="Advanced"), "Insane labs only")):
+        data = yaml.safe_load(insane.path.read_text(encoding="utf-8"))
+        mutate(data)
+        root = tmp_path / str(len(list(tmp_path.iterdir())))
+        path = _write_lab(root, data["id"], data)
+        with pytest.raises(ManifestError) as err:
+            load_labs(root)
+        assert str(path) in str(err.value) and expected in str(err.value)
+    data = _good_manifest()
+    data.update(difficulty="Very Hard")
+    _write_lab(tmp_path / "plain", data["id"], data)
+    with pytest.raises(ManifestError, match="are API labs"):
+        load_labs(tmp_path / "plain")
+
+
 @pytest.mark.parametrize("change,expected", [
     (lambda d: d.pop("technique"), "technique"),
     (lambda d: d.update(technique="rest-api"), "technique"),

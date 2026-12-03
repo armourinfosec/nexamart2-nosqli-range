@@ -19,7 +19,7 @@ import urllib.request
 import redis as redislib
 from pymongo import MongoClient
 
-from . import schemas, seed
+from . import schemas, seed, seed_hard
 from .config import SETTINGS
 from .labs import LABS
 from .state import State
@@ -209,7 +209,7 @@ class Provisioner:
         return data, targets, secrets_, {"facts": facts, "couch": couch_docs}
 
     # ------------------------------------------------------------------ MongoDB
-    def provision_mongo(self, lab: str, data: dict) -> dict:
+    def provision_mongo(self, lab: str, data: dict, extra: dict | None = None) -> dict:
         name = mongo_db(lab)
         db = self.mongo[name]
         try:
@@ -226,6 +226,9 @@ class Provisioner:
                  "partners", "shipments", "fulfilment_queue", "routing_rules", "devices", "price_lists"]
         for coll in order:
             docs = data.get(coll) or []
+            if docs:
+                db[coll].insert_many(docs, ordered=True)
+        for coll, docs in (extra or {}).items():  # Very Hard and Insane labs: only this instance's own data
             if docs:
                 db[coll].insert_many(docs, ordered=True)
         user = "shop_live" if lab == LIVE else f"lab_{instance_key(lab)}"
@@ -305,6 +308,8 @@ end)
         if lab in ("REST-06", LIVE):  # product waitlists: the live store and this lab's namespace only
             for suffix, fields in seed.waitlists():
                 pipe.hset(f"nm2:{key}:{suffix}", mapping=fields)
+        for suffix, fields in seed_hard.redis_for(lab):  # Very Hard and Insane labs (new codes on every rebuild)
+            pipe.hset(f"nm2:{key}:{suffix}", mapping=fields)
         if lab in ("GQL-08", LIVE):  # the launch early-access invitation, a new random code on every rebuild
             suffix, fields = seed.early_access("".join(secrets.choice(seed.CODE_ALPHABET) for _ in range(6)))
             pipe.hset(f"nm2:{key}:{suffix}", mapping=fields)
@@ -360,12 +365,15 @@ end)
             generation = self.state.set_preparing(lab)
             try:
                 data, targets, secrets_, extra = self.build_instance()
-                conn = {"mongo": self.provision_mongo(lab, data)}
+                hard = seed_hard.for_lab(lab, data)
+                targets.update(hard.targets)
+                extra["facts"].update(hard.facts)
+                conn = {"mongo": self.provision_mongo(lab, data, hard.mongo)}
                 if self.drops:
                     self.drops.execute_command("FUNCTION", "LOAD", "REPLACE", self.FUNCTION_LIB)
                     conn["drops"] = self.provision_drops(lab)
                 listings = seed.listings() if lab in ("GQL-02", LIVE) else []  # marketplace listings (GraphQL)
-                conn["couch"] = self.provision_couch(lab, extra["couch"] + listings)
+                conn["couch"] = self.provision_couch(lab, extra["couch"] + listings + hard.couch)
                 self.state.set_ready(lab, generation, targets, secrets_, extra["facts"], conn)
                 self.state.activity(lab, generation, "reset", "Lab instance prepared (generation %d)." % generation)
                 self.notify_shops(lab, generation)

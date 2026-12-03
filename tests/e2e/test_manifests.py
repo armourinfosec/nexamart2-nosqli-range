@@ -22,12 +22,20 @@ ORIGINAL = 22  # the labs before the API labs; their mix must not change
 API_SPLIT = {"rest": {"Beginner": 3, "Intermediate": 3, "Advanced": 3},  # templates/api-labs.md
              "soap": {"Beginner": 3, "Intermediate": 3, "Advanced": 2},
              "graphql": {"Beginner": 2, "Intermediate": 3, "Advanced": 3}}
+HARD_LEVELS = ("Very Hard", "Insane")
+HARD_SPLIT = {"rest": {"Very Hard": 4, "Insane": 4}}  # templates/hard-labs.md (each API type gets its 8 in turn)
 TECHNIQUES = {"operator", "auth", "boolean", "blind", "json-api", "aggregation", "second-order", "engine"}
+LEVELS = ["Beginner", "Intermediate", "Advanced", "Very Hard", "Insane"]
+
+
+def hard(d):
+    return d["difficulty"] in HARD_LEVELS
 
 
 def test_manifests_match_the_validator_registry():
     m = manifests()
-    assert sorted(m) == sorted(LAB_IDS) and len(m) == ORIGINAL + sum(sum(s.values()) for s in API_SPLIT.values())
+    assert sorted(m) == sorted(LAB_IDS)
+    assert len(m) == ORIGINAL + sum(sum(s.values()) for s in API_SPLIT.values()) + sum(sum(s.values()) for s in HARD_SPLIT.values())
     for lab_id, doc in m.items():
         assert doc["id"] == lab_id
         assert doc["title"] == LABS[lab_id].title
@@ -52,7 +60,7 @@ def test_difficulty_engine_and_cwe_mix():
 
 def test_api_labs_follow_the_split_and_name_their_technique():
     m = manifests()
-    api = {k: d for k, d in m.items() if "api" in d}
+    api = {k: d for k, d in m.items() if "api" in d and not hard(d)}
     for kind, split in API_SPLIT.items():
         labs = [d for d in api.values() if d["api"] == kind]
         assert {lvl: [d["difficulty"] for d in labs].count(lvl) for lvl in split} == split, kind
@@ -69,10 +77,36 @@ def test_api_labs_follow_the_split_and_name_their_technique():
 
 
 def test_api_labs_use_every_category_as_a_technique_and_each_api_every_engine():
-    api = [d for d in manifests().values() if "api" in d]
+    api = [d for d in manifests().values() if "api" in d and not hard(d)]
     assert {d["technique"] for d in api} == TECHNIQUES
     for kind in API_SPLIT:
         assert {d["engine"] for d in api if d["api"] == kind} == {"mongodb", "redis", "couchdb"}, kind
+
+
+def test_hard_labs_follow_the_split_order_and_chain_rules():
+    m = manifests()
+    hard_labs = {k: d for k, d in m.items() if hard(d)}
+    for kind, split in HARD_SPLIT.items():
+        labs = [d for d in hard_labs.values() if d["api"] == kind]
+        assert {lvl: [d["difficulty"] for d in labs].count(lvl) for lvl in split} == split, kind
+    prefix = {"rest": "REST", "soap": "SOAP", "graphql": "GQL"}
+    ranks = {"rest": 0, "soap": 1, "graphql": 2}
+    after = max(d["order"] for d in m.values() if not hard(d))
+    ordered = sorted(hard_labs.values(), key=lambda d: d["order"])
+    assert [d["order"] for d in ordered] == list(range(after + 1, after + 1 + len(ordered)))
+    assert ordered == sorted(ordered, key=lambda d: (ranks[d["api"]], LEVELS.index(d["difficulty"]), d["id"]))
+    for lab_id, d in hard_labs.items():
+        level = "VH" if d["difficulty"] == "Very Hard" else "INS"
+        assert re.fullmatch(rf"{prefix[d['api']]}-{level}-0[1-4]", lab_id), lab_id
+        assert d["category"] == f"{d['api']}-api" and d["technique"] in TECHNIQUES and d["api_entry"].strip()
+        if d["difficulty"] == "Insane":
+            chain = d["chain_techniques"]
+            assert len(set(chain)) >= 2 and set(chain) <= TECHNIQUES and d["technique"] in chain, lab_id
+            assert len(d["source_to_sink"]) >= 4, f"{lab_id}: the way in and at least three steps"
+        else:
+            assert "chain_techniques" not in d
+        last = d["solution"]["walkthrough"][-1]
+        assert "solution script" in last["text"] and "NM2_COOKIE" in last["code"], lab_id
 
 
 def test_regression_tests_named_in_manifests_exist():
@@ -82,7 +116,10 @@ def test_regression_tests_named_in_manifests_exist():
         path, node = d["regression_test"].split("::")
         assert path == "tests/e2e/test_labs.py"
         assert node == f"test_exploit[{lab_id}-vulnerable]"
-        assert f'"{lab_id}": x_' in source, f"no exploit for {lab_id}"
+        if hard(d):  # the walkthrough's own solution script is the exploit (x_script)
+            assert "EXPLOITS.update({lab: x_script for lab in HARD_LABS})" in source
+        else:
+            assert f'"{lab_id}": x_' in source, f"no exploit for {lab_id}"
 
 
 def test_code_regions_exist_for_both_implementations():

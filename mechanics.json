@@ -54,25 +54,25 @@
   {
    "name": "lab count",
    "group": "labs",
-   "value": 47,
+   "value": 55,
    "source": "labs/*/lab-manifest.yaml"
   },
   {
    "name": "MongoDB labs",
    "group": "labs",
-   "value": 35,
+   "value": 40,
    "source": "manifests engine"
   },
   {
    "name": "Redis labs",
    "group": "labs",
-   "value": 6,
+   "value": 8,
    "source": "manifests engine"
   },
   {
    "name": "CouchDB labs",
    "group": "labs",
-   "value": 6,
+   "value": 7,
    "source": "manifests engine"
   },
   {
@@ -91,6 +91,18 @@
    "name": "advanced labs",
    "group": "labs",
    "value": 15,
+   "source": "manifests difficulty"
+  },
+  {
+   "name": "very hard labs",
+   "group": "labs",
+   "value": 4,
+   "source": "manifests difficulty"
+  },
+  {
+   "name": "insane labs",
+   "group": "labs",
+   "value": 4,
    "source": "manifests difficulty"
   },
   {
@@ -321,20 +333,20 @@
   {
    "name": "end-to-end lab tests",
    "group": "tests",
-   "value": 188,
-   "source": "tests/e2e/test_labs.py (188 passed)"
+   "value": 220,
+   "source": "tests/e2e/test_labs.py (220 passed)"
   },
   {
    "name": "shop unit tests",
    "group": "tests",
-   "value": 58,
+   "value": 66,
    "source": "services/shop/test/*.test.js"
   },
   {
    "name": "academy unit tests",
    "group": "tests",
-   "value": 232,
-   "source": "services/academy/tests/test_academy.py (232 passed, 0 skipped)"
+   "value": 261,
+   "source": "services/academy/tests/test_academy.py (261 passed, 0 skipped)"
   },
   {
    "name": "launcher tests",
@@ -363,20 +375,20 @@
   {
    "name": "whole test run",
    "group": "tests",
-   "value": 571,
-   "source": "./nexamart2 test: TOTAL: 571 passed, 0 failed, 0 skipped"
+   "value": 643,
+   "source": "./nexamart2 test: TOTAL: 643 passed, 0 failed, 0 skipped"
   },
   {
    "name": "validator unit tests",
    "group": "tests",
-   "value": 10,
-   "source": "services/validator/tests/test_validator.py (10 passed)"
+   "value": 12,
+   "source": "services/validator/tests/test_validator.py (12 passed)"
   },
   {
    "name": "all end-to-end tests",
    "group": "tests",
-   "value": 231,
-   "source": "tests/e2e (231 passed in the full ./nexamart2 test run)"
+   "value": 264,
+   "source": "tests/e2e (264 passed in the full ./nexamart2 test run)"
   }
  ]
 }

@@ -3,7 +3,7 @@ the core loop. Prints one JSON line {"version": 1, "steps": [...]} for main.py t
 
   move       sign in, browse the catalogue, put something in the cart
   act        solve OPR-01 with the walkthrough's request; the validator reports it solved
-  hud        the academy shows the 47 labs, the Armour Infosec logo and OPR-01 as solved
+  hud        the academy shows the 55 labs, the Armour Infosec logo and OPR-01 as solved
   secure     the same request against the patched build is refused and the lab stays unsolved
   reset      reset gives a new generation and an unsolved lab
   isolation  both shop builds report no route to the internet, a public name or cloud metadata
@@ -38,16 +38,22 @@ def step(name: str):
 
 
 def wait_ready():
+    """Wait for the instances the steps use: the live store and OPR-01. The validator keeps preparing the other labs
+    four at a time in the background (PLAN.md §13.2); an instance in `error` fails the self-test at once."""
     end = time.time() + 300
     while time.time() < end:
         try:
-            labs = V.get("/v1/labs")["labs"]
-            if labs and all(l["status"] == "ready" for l in labs):
-                return len(labs)
+            out = V.get("/v1/labs")
+            failed = [l["id"] for l in [out["live"], *out["labs"]] if l["status"] == "error"]
+            if failed:
+                raise AssertionError(f"lab instances could not be prepared: {', '.join(failed)}")
+            ready = {l["id"] for l in [out["live"], *out["labs"]] if l["status"] == "ready"}
+            if {"LIVE", "OPR-01"} <= ready:
+                return len(out["labs"])
         except requests.RequestException:
             pass
         time.sleep(1)
-    raise AssertionError("lab instances were not ready within 300 s")
+    raise AssertionError("the live store and OPR-01 were not ready within 300 s")
 
 
 wait_ready()
@@ -84,7 +90,7 @@ def hud():
     home = requests.get(ACADEMY + "/", timeout=20).text
     lab = requests.get(ACADEMY + "/labs/OPR-01", timeout=20).text
     cards = len(re.findall(r'class="card lab-card', home))
-    assert cards == 47, f"{cards} lab cards"
+    assert cards == 55, f"{cards} lab cards"
     assert "armour-infosec-on-dark-320.png" in home
     assert "b-solved" in lab or "Solved" in lab
     return f"academy lists {cards} labs with the Armour Infosec logo; OPR-01 shows as solved"

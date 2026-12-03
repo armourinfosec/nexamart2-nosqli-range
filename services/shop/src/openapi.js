@@ -124,6 +124,78 @@ function publicSpec() {
           parameters: [{ name: 'cursor', in: 'query', description: 'The `next` value of the previous page.', schema: { type: 'string' } }],
           responses: { 200: JSON_OK({ type: 'object', properties: { payouts: { type: 'array', items: { type: 'object' } }, next: { type: ['string', 'null'] } } }), 400: ERROR, 401: ERROR } },
       },
+      ...hardPaths(),
+    },
+  };
+}
+
+// The operations the Very Hard REST labs start from (PLAN.md §13). Routes the app only uses from its own pages are
+// not in this document.
+function hardPaths() {
+  const obj = (properties, required) => ({ type: 'object', ...(required && { required }), properties });
+  const body = (schema) => ({ required: true, content: { 'application/json': { schema } } });
+  return {
+    '/stores/stock': {
+      post: { summary: 'Stock of a product at a store', operationId: 'storeStock', tags: ['Stores'],
+        description: 'Answers through the API edge rule set: bodies of up to 160 bytes, printable ASCII. JSON, or a form body with `X-Requested-With`.',
+        requestBody: body(obj({ sku: SKU, store: { type: 'string', enum: ['S-01', 'S-02', 'S-03', 'S-04', 'S-05'] } }, ['sku', 'store'])),
+        responses: { 200: JSON_OK(obj({ stock: { type: 'array', items: { type: 'object' } } })), 400: ERROR, 403: ERROR } },
+    },
+    '/search': {
+      get: { summary: 'App search: products by name words', operationId: 'appSearch', tags: ['Catalogue'],
+        description: 'Words only, up to 48 characters. Full-width keyboard input is accepted.',
+        parameters: [{ name: 'q', in: 'query', schema: { type: 'string', maxLength: 48, example: 'desk lamp' } }],
+        responses: { 200: JSON_OK(obj({ count: { type: 'integer' }, results: { type: 'array', items: { type: 'object' } } })), 400: ERROR } },
+    },
+    '/partner/ping': {
+      get: { summary: 'Partners: check a partner key', operationId: 'partnerPing', tags: ['Partners'],
+        parameters: [{ name: 'X-Api-Key', in: 'header', required: true, schema: { type: 'string', example: 'pk_live_example.0123456789abcdef0123456789abcdef' } }],
+        responses: { 204: { description: 'The key is valid' }, 401: ERROR } },
+    },
+    '/partner/statements': {
+      get: { summary: 'Partners: monthly statements (signed request)', operationId: 'partnerStatements', tags: ['Partners'],
+        description: 'Send X-Api-Key, X-Timestamp (Unix seconds) and X-Signature: the hex HMAC-SHA256, keyed with the key secret, of "GET\\n/api/v2/partner/statements\\n<timestamp>".',
+        parameters: ['X-Api-Key', 'X-Timestamp', 'X-Signature'].map((name) => ({ name, in: 'header', required: true, schema: { type: 'string' } })),
+        responses: { 200: JSON_OK(obj({ partner: { type: 'string' }, statements: { type: 'array', items: { type: 'object' } } })), 401: ERROR } },
+    },
+    '/seller/listings': {
+      get: { summary: 'Seller Hub: your catalogue listings and their transfer codes', operationId: 'sellerListings', tags: ['Seller Hub'], security: COOKIE,
+        responses: { 200: JSON_OK(obj({ listings: { type: 'array', items: { type: 'object' } } })), 401: ERROR } },
+    },
+    '/seller/listings/exists': {
+      post: { summary: 'Seller Hub: is a listing already on the marketplace? (duplicate check)', operationId: 'listingExists', tags: ['Seller Hub'], security: COOKIE,
+        requestBody: body(obj({ match: obj({ sku: { type: 'string', example: 'CPL-107' } }) }, ['match'])),
+        responses: { 200: JSON_OK(obj({ exists: { type: 'boolean' } })), 400: ERROR, 401: ERROR } },
+    },
+    '/seller/listings/transfer': {
+      post: { summary: "Seller Hub: take over another seller's listing with its transfer code", operationId: 'listingTransfer', tags: ['Seller Hub'], security: COOKIE,
+        requestBody: body(obj({ sku: { type: 'string', example: 'BBC-107' }, transferCode: { type: 'string', pattern: '^[A-Z0-9]{12}$' } }, ['sku', 'transferCode'])),
+        responses: { 202: JSON_OK({ type: 'object' }, 'Transfer requested'), 400: ERROR, 401: ERROR, 404: ERROR } },
+    },
+    '/lockers/{store}': {
+      get: { summary: 'Pickup lockers at a store', operationId: 'storeLockers', tags: ['Stores'],
+        parameters: [{ name: 'store', in: 'path', required: true, schema: { type: 'string', example: 'S-01' } }],
+        responses: { 200: JSON_OK(obj({ lockers: { type: 'array', items: { type: 'object' } } })), 400: ERROR } },
+    },
+    '/me/addresses': {
+      get: { summary: 'Your addresses and their delivery zones', operationId: 'myAddresses', tags: ['Account'], security: COOKIE,
+        responses: { 200: JSON_OK(obj({ addresses: { type: 'array', items: { type: 'object' } } })), 401: ERROR } },
+    },
+    '/me/addresses/{id}': {
+      get: { summary: 'One of your addresses', operationId: 'myAddress', tags: ['Account'], security: COOKIE,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: JSON_OK({ type: 'object' }), 401: ERROR, 404: ERROR } },
+    },
+    '/delivery/zones': {
+      get: { summary: 'Delivery zones and the depot that serves each', operationId: 'deliveryZones', tags: ['Delivery'],
+        responses: { 200: JSON_OK(obj({ zones: { type: 'array', items: { type: 'object' } } })) } },
+    },
+    '/depots/{id}/collection': {
+      post: { summary: "Courier partners: a depot's night collection details", operationId: 'depotCollection', tags: ['Delivery'],
+        description: 'The gate code is printed on the zone sheet of the depot. Depots without night collections answer 404.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', example: 'D-01' } }],
+        requestBody: body(obj({ gateCode: { type: 'string', pattern: '^[A-Z0-9]{6}$' } }, ['gateCode'])),
+        responses: { 200: JSON_OK({ type: 'object' }), 403: ERROR, 404: ERROR } },
     },
   };
 }

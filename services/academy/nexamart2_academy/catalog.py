@@ -20,6 +20,8 @@ LAB_IDS = (
     "REST-01", "REST-02", "REST-03", "REST-04", "REST-05", "REST-06", "REST-07", "REST-08", "REST-09",
     "SOAP-01", "SOAP-02", "SOAP-03", "SOAP-04", "SOAP-05", "SOAP-06", "SOAP-07", "SOAP-08",
     "GQL-01", "GQL-02", "GQL-03", "GQL-04", "GQL-05", "GQL-06", "GQL-07", "GQL-08",
+    # Very Hard and Insane API labs (templates/hard-labs.md)
+    "REST-VH-01", "REST-VH-02", "REST-VH-03", "REST-VH-04", "REST-INS-01", "REST-INS-02", "REST-INS-03", "REST-INS-04",
 )
 
 CATEGORIES = {
@@ -39,7 +41,9 @@ CATEGORIES = {
 TECHNIQUES = ("operator", "auth", "boolean", "blind", "json-api", "aggregation", "second-order", "engine")
 API_CATEGORIES = {"rest-api": "rest", "soap-api": "soap", "graphql-api": "graphql"}
 API_TYPES = {"rest": "REST", "soap": "SOAP", "graphql": "GraphQL"}
-DIFFICULTIES = ("Beginner", "Intermediate", "Advanced")
+DIFFICULTIES = ("Beginner", "Intermediate", "Advanced", "Very Hard", "Insane")
+# At these levels the lab page does not name the vulnerable input or the query context (templates/hard-labs.md).
+HARD_LEVELS = ("Very Hard", "Insane")
 ENGINES = {"mongodb": "MongoDB", "redis": "Redis", "couchdb": "CouchDB"}
 PRIMARY_CWE = "CWE-943"
 CODE_PREFIX = "services/shop/src/"
@@ -47,7 +51,7 @@ CODE_PREFIX = "services/shop/src/"
 # Text placeholders filled from the lab instance's facts (reported by the validator).
 PLACEHOLDERS = ("target_order", "licence_order", "seller_api_key", "admin_email", "learner_ref", "northwind", "pin_tracking")
 
-_ID_PATTERN = re.compile(r"^[A-Z]{2,8}-\d{2}$")
+_ID_PATTERN = re.compile(r"^[A-Z]{2,8}(?:-(?:VH|INS))?-\d{2}$")
 
 # (dotted key, accepted types). Strings must be non-empty, lists non-empty.
 _STR = (str,)
@@ -168,6 +172,15 @@ def validate_manifest(data, source: str, folder: str | None = None) -> None:
             fail("an API lab needs 'api_entry' (its base URL, WSDL or GraphQL endpoint)")
     elif any(k in data for k in ("technique", "api", "api_entry")):
         fail("'technique', 'api' and 'api_entry' belong to API labs only")
+    if data["difficulty"] in HARD_LEVELS and not api:
+        fail(f"{data['difficulty']} labs are API labs (templates/hard-labs.md)")
+    chain = data.get("chain_techniques")
+    if data["difficulty"] == "Insane":
+        if not isinstance(chain, list) or len(set(chain)) < 2 or not all(t in TECHNIQUES for t in chain) \
+                or data.get("technique") not in chain:
+            fail("an Insane lab needs 'chain_techniques': two or more techniques, its own 'technique' among them")
+    elif chain is not None:
+        fail("'chain_techniques' belongs to Insane labs only")
 
 
 def fill_placeholders(value, facts):
@@ -223,6 +236,20 @@ class Lab:
         return f"{API_TYPES[api]} API" if api else None
 
     @property
+    def difficulty_class(self) -> str:
+        """The badge class suffix: b-beginner … b-very-hard, b-insane."""
+        return self.data["difficulty"].lower().replace(" ", "-")
+
+    @property
+    def hard(self) -> bool:
+        return self.data["difficulty"] in HARD_LEVELS
+
+    @property
+    def chain_labels(self) -> list[str]:
+        """Insane labs: the chain's other techniques, shown after the lab's own technique badge."""
+        return [CATEGORIES[t] for t in self.data.get("chain_techniques", []) if t != self.data.get("technique")]
+
+    @property
     def related_cwes(self) -> list[str]:
         return list(self.data["cwe"].get("related", []))
 
@@ -245,8 +272,10 @@ class Lab:
 
     def search_text(self) -> str:
         app = self.data["application"]
+        hidden = self.hard  # not searchable at these levels: finding them is part of the lab
         parts = [self.data["id"], self.data["title"], self.data["summary"], app["route"], app["feature"],
-                 app["vulnerable_parameter"], app["query_context"], self.category_label, self.engine_label,
+                 "" if hidden else app["vulnerable_parameter"], "" if hidden else app["query_context"],
+                 self.category_label, self.engine_label,
                  self.technique_label or "", self.api_label or "",
                  self.data["engine_version"], self.data["cwe"]["primary"], *self.related_cwes, self.data["difficulty"]]
         return " ".join(str(p) for p in parts).lower()

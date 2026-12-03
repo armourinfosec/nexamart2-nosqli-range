@@ -83,6 +83,15 @@ LABS: dict[str, LabSpec] = {s.id: s for s in [
     LabSpec("GQL-06", "A saved view for later", "couchdb", "/marketplace", "graphql.statementviews", "target_documents_returned"),
     LabSpec("GQL-07", "Related products, unrelated data", "mongodb", "/marketplace", "graphql.product.related", "target_documents_returned"),
     LabSpec("GQL-08", "Early access, one batch", "redis", "/marketplace", "graphql.earlyaccess", "target_documents_returned"),
+    # Very Hard and Insane API labs (templates/hard-labs.md, PLAN.md §13)
+    LabSpec("REST-VH-01", "Stock behind the edge rules", "mongodb", "/developers", "api.v2.stores.stock", "target_documents_returned"),
+    LabSpec("REST-VH-02", "One bit per key", "mongodb", "/developers", "api.v2.partner.statements", "target_documents_returned"),
+    LabSpec("REST-VH-03", "Full-width search", "redis", "/developers", "api.v2.search", "target_documents_returned"),
+    LabSpec("REST-VH-04", "Transfer code, one comparison at a time", "couchdb", "/developers", "api.v2.seller.listings.transfer", "target_documents_returned"),
+    LabSpec("REST-INS-01", "From a device token to payroll", "mongodb", "/", "api.v2.staff.payroll.report", "target_documents_returned"),
+    LabSpec("REST-INS-02", "Partner onboarding to production", "mongodb", "/", "api.v2.partners.sandbox.orders", "target_documents_returned"),
+    LabSpec("REST-INS-03", "The staff locker", "redis", "/", "lockers.open", "target_documents_returned"),
+    LabSpec("REST-INS-04", "The depot's gate code", "mongodb", "/", "api.v2.depots.collection", "target_documents_returned"),
 ]}
 
 LAB_IDS = list(LABS)

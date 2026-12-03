@@ -1,0 +1,16 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import accountNav %}
+{% block content %}
+<div class="acct">
+  {{ accountNav(path) }}
+  <section>
+    <h1>Delivery options</h1>
+    <p class="muted">What we can offer at each of your addresses, from its delivery zone.</p>
+    <div class="grid three">{% for a in addresses %}<div class="panel delivery" data-address="{{ a.address._id }}"><b>{{ a.address.label }}</b>
+      <p>{{ a.address.line1 }}<br>{{ a.address.city }} {{ a.address.postalCode }}</p>
+      {% if a.delivery %}<p class="opt">{% if a.delivery.sameDay %}Same-day courier available{% else %}Next-day delivery{% endif %} from {{ a.delivery.depotName }} ({{ a.delivery.depot }}), {{ a.delivery.district }}.</p>
+      {% else %}<p class="opt">Standard delivery, 2–4 working days.</p>{% endif %}
+    </div>{% endfor %}</div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField, flash %}
+{% block content %}
+<h1>Pickup lockers</h1>
+<p class="muted">Collect click &amp; collect orders and returns from a locker at the store, any time the store is open.
+  Your locker number and six-character code are in the "ready to collect" email.</p>
+{{ flash(null, error) }}
+<div class="grid two">
+  <section class="panel">
+    <h2>Lockers at a store</h2>
+    <label>Store <select id="locker-store">{% for s in stores %}<option value="{{ s[0] }}">{{ s[1] }} ({{ s[0] }})</option>{% endfor %}</select></label>
+    <table class="tbl" id="locker-list" data-api="/api/v2/lockers/"><thead><tr><th>Locker</th><th>Size</th><th>Status</th></tr></thead><tbody></tbody></table>
+  </section>
+  <form method="post" action="/stores/lockers/open" class="panel" id="locker-open">{{ csrfField(csrf) }}
+    <h2>Open a locker</h2>
+    <div class="row2"><label>Store <input name="store" placeholder="S-01" required></label><label>Locker <input name="locker" placeholder="04" maxlength="2" required></label></div>
+    <label>Code <input name="code" maxlength="6" autocomplete="off" required></label>
+    <p id="locker-check" class="muted" role="status"></p>
+    <button class="btn">Open locker</button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/lockers.js" defer></script>{% endblock %}

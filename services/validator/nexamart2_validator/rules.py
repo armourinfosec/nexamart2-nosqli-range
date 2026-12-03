@@ -46,6 +46,15 @@ TARGET_SETS = {
     "GQL-06": ("northwind_docs", "A saved statement view returned Northwind Pottery's statements to another seller."),
     "GQL-07": ("users_all", "The related-products lookup returned customer and staff accounts."),
     "GQL-08": ("early_access", "The early-access check confirmed the exact launch invitation code."),
+    # Very Hard and Insane API labs
+    "REST-VH-01": ("s90_stock", "The store stock API returned the staff clearance store's allocation past the edge rules."),
+    "REST-VH-02": ("northbound_statements", "The partner API returned Northbound Freight's statements to a request signed with its extracted key."),
+    "REST-VH-03": ("upcoming", "The app search on Redis returned unreleased (upcoming) products past the search filter."),
+    "REST-VH-04": ("consignment_transfer", "The listing transfer API accepted the exact transfer code of Northwind Pottery's consignment listing."),
+    "REST-INS-01": ("payroll_key", "The payroll report returned the BACS payroll export key from the payroll vault."),
+    "REST-INS-02": ("northbound_settlement", "The partner sandbox search returned Northbound Freight's production settlement account."),
+    "REST-INS-03": ("staff_parcel", "The locker page opened the staff locker and showed the courier handover sheet."),
+    "REST-INS-04": ("night_pin", "The depot API released the night depot's collection PIN for the recovered gate code."),
 }
 
 

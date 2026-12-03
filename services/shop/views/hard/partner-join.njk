@@ -1,0 +1,15 @@
+{% extends "layout.njk" %}
+{% block content %}
+<section class="hero"><div><p class="eyebrow">NexaMart2 Partners</p><h1>Partner with us</h1>
+<p>Carriers, warehouses and marketplaces connect to NexaMart2 through the partner APIs. Once your application is
+  approved in principle, we email a partner code and a six-digit passcode: enter them here to open your integration kit
+  and its sandbox.</p></div></section>
+<form id="join-form" class="panel narrow" data-api="/api/v2/partners/onboarding/session">
+  <h2>Continue your application</h2>
+  <label>Partner code <input name="partnerCode" placeholder="ABC-1234" autocomplete="off" required></label>
+  <label>Passcode <input name="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
+  <button class="btn">Open the integration kit</button>
+  <p id="join-status" class="muted" role="status"></p>
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/js/partner-join.js" defer></script>{% endblock %}

@@ -569,6 +569,9 @@ router.post('/api/v2/batch', async (req, res) => {
   }
 });
 
+// The Very Hard and Insane REST labs' routes (PLAN.md §13) run behind the same edge, before the route table.
+router.use(require('./api-hard'));
+
 router.use('/api/v2', async (req, res, next) => {
   if (req.method === 'OPTIONS') return res.set('Allow', METHODS.join(', ')).status(204).end();
   const out = await run(req, req.method, req.path);
