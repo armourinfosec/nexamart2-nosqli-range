@@ -62,6 +62,55 @@ def test_seed_copies_are_independent():
     assert b["products"][0]["name"] != "changed"
 
 
+def test_seed_copy_keeps_named_records_as_the_same_objects_as_the_data():
+    data, named = seed.base()
+    admin = next(u for u in data["users"] if u.get("username") == "administrator")
+    assert named["admin"] is admin
+    other, _ = seed.base()
+    assert other["users"] == data["users"] and other["users"][0] is not data["users"][0]
+
+
+def test_startup_prepares_the_live_store_first_then_the_labs_several_at_a_time():
+    import threading
+
+    from nexamart2_validator.provision import LIVE, Provisioner
+
+    class Couch:
+        def ensure_system(self):
+            pass
+
+    class State:
+        def get(self, lab):
+            return {"status": "ready"} if lab == "OPR-03" else None
+
+    prov = Provisioner.__new__(Provisioner)
+    prov.couch, prov.state = Couch(), State()
+    prov.ensure_search = prov.ensure_drops = lambda: None
+    guard = threading.Lock()
+    seen = {"order": [], "running": 0, "peak": 0, "live_done": False, "early": []}
+
+    def reset(lab):
+        with guard:
+            seen["order"].append(lab)
+            if lab != LIVE and not seen["live_done"]:
+                seen["early"].append(lab)
+            seen["running"] += 1
+            seen["peak"] = max(seen["peak"], seen["running"])
+        time.sleep(0.05)
+        with guard:
+            seen["running"] -= 1
+            seen["live_done"] = seen["live_done"] or lab == LIVE
+        if lab == "OPR-02":
+            raise RuntimeError("engine not ready")  # one failed lab does not stop the others
+        return 1
+
+    prov.reset = reset
+    prov.startup()
+    assert seen["order"][0] == LIVE and not seen["early"]
+    assert sorted(seen["order"][1:]) == sorted(set(LAB_IDS) - {"OPR-03"})
+    assert seen["peak"] > 1
+
+
 def test_tickets_sign_verify_expire_and_reject_tampering():
     t, nonce = tickets.make("k", "OPR-01", 4, "vulnerable")
     p = tickets.verify("k", t)

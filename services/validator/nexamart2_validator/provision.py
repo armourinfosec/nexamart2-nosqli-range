@@ -101,6 +101,8 @@ class Couch:
 
 # ---------------------------------------------------------------------------------------------- the provisioner
 class Provisioner:
+    BOOT_WORKERS = 4  # labs prepared at once when the range starts (see startup)
+
     def __init__(self, settings=SETTINGS):
         self.s = settings
         self.mongo = MongoClient(settings.mongo_uri, serverSelectionTimeoutMS=8000, tz_aware=True)
@@ -401,17 +403,23 @@ end)
                 pass
 
     def startup(self) -> None:
-        """Prepare whatever is missing: the live store first, then every lab not ready yet."""
+        """Prepare whatever is missing: the live store first (labs that share its Seller Hub database reuse its
+        connection), then every lab not ready yet, BOOT_WORKERS at a time. Most of a lab's preparation waits on the
+        engines, so a few at once start the range much sooner; each one is a full seed copy (about 9 MB)."""
+        from concurrent.futures import ThreadPoolExecutor
         self.couch.ensure_system()
         self.ensure_search()
         self.ensure_drops()
         st = self.state.get(LIVE)
         if not st or st.get("status") != "ready":
             self.reset(LIVE)
-        for lab in LABS:
-            st = self.state.get(lab)
-            if not st or st.get("status") != "ready":
-                try:
-                    self.reset(lab)
-                except Exception:  # noqa: BLE001 - recorded as status=error; the next start retries
-                    pass
+        missing = [lab for lab in LABS if (self.state.get(lab) or {}).get("status") != "ready"]
+
+        def prepare(lab: str) -> None:
+            try:
+                self.reset(lab)
+            except Exception:  # noqa: BLE001 - recorded as status=error; the next start retries
+                pass
+
+        with ThreadPoolExecutor(max_workers=self.BOOT_WORKERS, thread_name_prefix="boot") as pool:
+            list(pool.map(prepare, missing))

@@ -10,9 +10,9 @@ nexamart2.example (RFC 2606); phone numbers use the fictional +1-555-01xx range.
 """
 from __future__ import annotations
 
-import copy
 import functools
 import hashlib
+import pickle
 import random
 from datetime import datetime, timedelta, timezone
 
@@ -542,9 +542,16 @@ def _base() -> dict:
     return {"data": d, "named": named}
 
 
+@functools.lru_cache(maxsize=1)
+def _base_pickle() -> bytes:
+    # Serialised here, in this process, from the dataset _base() just built; nothing from outside is ever unpickled.
+    return pickle.dumps(_base(), protocol=pickle.HIGHEST_PROTOCOL)
+
+
 def base() -> tuple[dict, dict]:
-    """A fresh deep copy of the dataset and of the named records (same object identities within the copy)."""
-    b = copy.deepcopy(_base())
+    """A fresh deep copy of the dataset and of the named records (same object identities within the copy). Unpickling
+    one serialised copy gives the same result as copy.deepcopy, about three times faster (every reset makes one)."""
+    b = pickle.loads(_base_pickle())
     return b["data"], b["named"]
 
 

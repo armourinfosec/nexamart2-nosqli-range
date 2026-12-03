@@ -260,7 +260,7 @@ Sessions bound to the old generation disappear with the old database. Progress i
 
 | Loop | Interval | What it does |
 |---|---|---|
-| Boot | once, retried every 5 s while engines start | Creates CouchDB system databases, builds the Redis search index, loads Redis drops, prepares the live store, then every lab that is not `ready` |
+| Boot | once, retried every 5 s while engines start | Creates CouchDB system databases, builds the Redis search index, loads Redis drops, prepares the live store, then every lab that is not `ready`, four at a time |
 | MongoDB watchdog | every 5 s | `currentOp` on `nm2_lab_*` and `nm2_live`; `killOp` for any lab operation running 10 s or longer |
 | Redis watchdog | every 3 s | Rebuilds `redis-search` or `redis-drops` content after a restart; sends `SCRIPT KILL` when `redis-drops` has answered `BUSY` for 2 s, or `SHUTDOWN NOSAVE` if the script already wrote (the container restarts empty and is reseeded) |
 | Heal | every 30 s (inside the Redis loop) | Re-provisions lab instances in `error`, or stuck in `preparing` for more than 2 minutes |

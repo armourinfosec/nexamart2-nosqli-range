@@ -46,7 +46,7 @@ def wait_ready():
                 return len(labs)
         except requests.RequestException:
             pass
-        time.sleep(3)
+        time.sleep(1)
     raise AssertionError("lab instances were not ready within 300 s")
 
 
