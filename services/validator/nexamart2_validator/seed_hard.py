@@ -82,13 +82,14 @@ def rest_vh02(h: HardData) -> None:
 
 
 CONSIGNMENT_ID = "S-1187:consign-01"
+BLUEBIRD = next(s["seller_id"] for s in seed.sellers() if s["name"] == "Bluebird Ceramics")  # the base seed's id
 
 
 def rest_vh04(h: HardData) -> None:
     """Seller Hub catalogue listings with transfer codes (CouchDB). Northwind's consignment listing is the target."""
     rng = random.Random(seed.SEED + 104)
     docs = []
-    for sid, name, prefix in (("S-1043", "Copperleaf Home", "CPL"), ("S-1187", "Northwind Pottery", "NWP"), ("S-1102", "Bluebird Ceramics", "BBC")):
+    for sid, name, prefix in (("S-1043", "Copperleaf Home", "CPL"), ("S-1187", "Northwind Pottery", "NWP"), (BLUEBIRD, "Bluebird Ceramics", "BBC")):
         for i in range(1, 4):
             docs.append({"_id": f"{sid}:cat-{i:02d}", "type": "listing", "seller_id": sid, "seller_name": name,
                          "sku": f"{prefix}-{100 + i * 7}", "title": rng.choice(seed.LISTING_ITEMS), "status": "live",
@@ -249,7 +250,7 @@ CONSIGNMENT_RELEASE_ID = "S-1187:consign-02"
 def soap_vh04(h: HardData) -> None:
     """Seller Hub listings (CouchDB) and Northwind's consignment with its 10-character release code."""
     rng = random.Random(seed.SEED + 204)
-    for sid, name, prefix in (("S-1043", "Copperleaf Home", "CPL"), ("S-1187", "Northwind Pottery", "NWP"), ("S-1102", "Bluebird Ceramics", "BBC")):
+    for sid, name, prefix in (("S-1043", "Copperleaf Home", "CPL"), ("S-1187", "Northwind Pottery", "NWP"), (BLUEBIRD, "Bluebird Ceramics", "BBC")):
         for i in range(1, 4):
             h.couch.append({"_id": f"{sid}:cat-{i:02d}", "type": "listing", "seller_id": sid, "seller_name": name,
                             "sku": f"{prefix}-{100 + i * 7}", "title": rng.choice(seed.LISTING_ITEMS), "status": "live",
@@ -427,7 +428,7 @@ def gql_ins02(h: HardData) -> None:
     h.targets["registry_fund"] = [str(private["_id"])]
 
 
-PAYOUT_SELLERS = (("S-1043", "Copperleaf Home", "CPLH"), ("S-1102", "Bluebird Ceramics", "BLBC"), ("S-1187", "Northwind Pottery", "NWPT"))
+PAYOUT_SELLERS = (("S-1043", "Copperleaf Home", "CPLH"), (BLUEBIRD, "Bluebird Ceramics", "BLBC"), ("S-1187", "Northwind Pottery", "NWPT"))
 
 
 def gql_ins03(h: HardData) -> None:

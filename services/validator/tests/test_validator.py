@@ -226,3 +226,15 @@ def test_solve_switch_takes_a_boolean_only():
     for body in ({"in_app": "false"}, {"in_app": 0}, {}, ["in_app"]):
         assert client.post("/v1/solve/settings", json=body, headers=auth).status_code == 400
     assert state.in_app is False
+
+
+def test_hard_labs_seller_hub_documents_use_the_base_seed_seller_ids():
+    from nexamart2_validator import seed_hard
+    known = {s["name"]: s["seller_id"] for s in seed.sellers()}
+    for build in (seed_hard.rest_vh04, seed_hard.soap_vh04, seed_hard.soap_ins04, seed_hard.gql_ins03):
+        h = seed_hard.HardData()
+        build(h)
+        named = [d for d in h.couch if "seller_name" in d]
+        assert named, build.__name__
+        for d in named:
+            assert known[d["seller_name"]] == d["seller_id"], (build.__name__, d["_id"])
