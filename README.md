@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/banner.png" alt="NexaMart2 NoSQLi Range — 71 hands-on NoSQL injection labs on MongoDB, Redis and CouchDB in a realistic marketplace, each with a patched build to compare" width="100%">
+  <img src=".github/banner.png" alt="NexaMart2 NoSQLi Range — 71 hands-on NoSQL injection labs, Beginner to Insane, on MongoDB, Redis and CouchDB in a realistic marketplace and its REST, SOAP and GraphQL APIs, each with a patched build to compare" width="100%">
 </p>
 
 # NexaMart2 NoSQLi Range
@@ -33,8 +33,8 @@ injection, authentication bypass, Boolean and blind extraction, server-side Java
 query-object injection in JSON APIs, aggregation pipeline injection, second-order injection and Extended JSON
 type confusion, plus injection into the Redis Query Engine, Redis Lua scripts, CouchDB Mango selectors and
 CouchDB's HTTP view API. The API labs teach the same flaws through NexaMart2's own REST API, its partner SOAP
-service and its GraphQL API. Every lab runs
-against a real engine: MongoDB 8.0.38, Redis 8.2.11 and CouchDB 3.5.3.
+services and its GraphQL APIs. The 71 labs run on five levels, Beginner to Insane, and every lab runs against a
+real engine: MongoDB 8.0.38, Redis 8.2.11 and CouchDB 3.5.3.
 
 ## Quick start
 
@@ -56,14 +56,18 @@ Learner accounts (all synthetic; each lab page says which one to use):
 
 | Account | Password | Who | Used in |
 |---|---|---|---|
-| `jordan.blake@example.net` | `Jordan-Shops-2026` | Customer (EU) | Most storefront labs |
-| `sam.ortiz` | `Support-Desk-2026` | Back-office support agent, region EU | OPR-03 |
+| `jordan.blake@example.net` | `Jordan-Shops-2026` | Customer (EU) | Most storefront labs and the customer API labs |
+| `sam.ortiz` | `Support-Desk-2026` | Back-office support agent, region EU | AUTH-02, OPR-03 |
 | `lee.nakamura` | `Flagship-Store-2026` | Store manager, S-01 Downtown Flagship | AGG-02 |
 | `noor.haddad` | `Insights-2026` | Analyst | AGG-03 |
 | `partners@trailhead-media.example` | `Trailhead-2026` | Affiliate partner (Trailhead Media) | AGG-01 |
-| `seller@copperleaf.example` | `Copperleaf-2026` | Seller S-1043 (Copperleaf Home) | MDB-01, CDB-01, CDB-02 |
+| `seller@copperleaf.example` | `Copperleaf-2026` | Seller S-1043 (Copperleaf Home) | MDB-01, CDB-01, CDB-02, REST-08, GQL-06, REST-VH-04, SOAP-INS-04, GQL-INS-03 |
+| `swiftship` | `Swiftship-2026` | Carrier partner Swiftship Couriers (SOAP service account) | SOAP-01 to SOAP-07, SOAP-VH-01 to SOAP-VH-03, SOAP-INS-01 to SOAP-INS-03 |
+| `copperleaf-erp` | `Copperleaf-ERP-2026` | Copperleaf Home's ERP sync account (SOAP) | SOAP-08, SOAP-VH-04, SOAP-INS-04 |
 
-Customers sign in at `/account/login`, staff at `/admin/login`.
+Customers and sellers sign in at `/account/login`, staff at `/admin/login`. The SOAP accounts sign in with a
+WS-Security `UsernameToken` in the SOAP Header; carrier partners can also sign in to the partner portal
+(`/partners/portal`). Labs without an account start as a visitor.
 
 ## How a lab works
 
@@ -217,14 +221,27 @@ solution script (Python 3 with `requests`) that the regression test runs as it i
 | GQL-INS-03 | A widget for every seller | GraphQL | Insane | Second-order (second-order + CouchDB) | CouchDB 3.5 (views) |
 | GQL-INS-04 | The trade price sheet | GraphQL | Insane | JSON APIs (JSON APIs + blind) | MongoDB 8.0 |
 
-71 labs: 51 on MongoDB, 10 on Redis, 10 on CouchDB · 13 Beginner, 19 Intermediate, 15 Advanced, 12 Very Hard,
-12 Insane · every lab is CWE-943. The 22 labs above the API labs keep their own mix (18/2/2 engines, 5/10/7 levels); the 9 REST API labs
-are 3 Beginner, 3 Intermediate and 3 Advanced, the 8 SOAP API labs 3, 3 and 2, the 8 GraphQL API labs 2, 3 and 3.
-Each API lab names the technique it uses, the 25 of them use all eight categories above as techniques, and each
-API reaches MongoDB, Redis and CouchDB. The 24 Very Hard and Insane labs are 4 Very Hard and 4 Insane for each of REST, SOAP
-and GraphQL (16 on MongoDB, 4 on Redis, 4 on CouchDB); they too use all eight categories as techniques, and each API
-type reaches all three engines. Routes, parameters, objectives and completion conditions are in the
-[lab catalogue](docs/lab-catalog.md).
+**71 labs**, every one CWE-943:
+
+| | Core labs | REST API | SOAP API | GraphQL API | All |
+|---|---|---|---|---|---|
+| Beginner | 5 | 3 | 3 | 2 | 13 |
+| Intermediate | 10 | 3 | 3 | 3 | 19 |
+| Advanced | 7 | 3 | 2 | 3 | 15 |
+| Very Hard | – | 4 | 4 | 4 | 12 |
+| Insane | – | 4 | 4 | 4 | 12 |
+| MongoDB | 18 | 12 | 11 | 10 | 51 |
+| Redis | 2 | 3 | 2 | 3 | 10 |
+| CouchDB | 2 | 2 | 3 | 3 | 10 |
+| **Labs** | **22** | **17** | **16** | **16** | **71** |
+
+By category, the 22 core labs are operator injection 3, authentication bypass 3, Boolean-based 2, blind 2, JSON
+APIs 2, aggregation 3, second-order 2 and database-specific 5. The 49 API labs have the category of their API (REST
+API 17, SOAP API 16, GraphQL API 16) and name the category they use as their technique: database-specific 10,
+operator injection 8, second-order 7, aggregation 5, blind 6, authentication bypass 4, JSON APIs 5 and
+Boolean-based 4. The 25 Beginner to Advanced API labs use all eight categories as techniques, and so do the 24
+Very Hard and Insane labs; each API reaches MongoDB, Redis and CouchDB at both tiers. Routes, parameters,
+objectives and completion conditions are in the [lab catalogue](docs/lab-catalog.md).
 
 Each lab has a manifest (`labs/<LAB-ID>/lab-manifest.yaml`) with its scenario, objective, prerequisites,
 accounts, the query the application builds (vulnerable and secure), completion condition, reset procedure,
@@ -254,9 +271,11 @@ reaches your lab instance. Its XML parser refuses any document type declaration,
 ever read; character references and CDATA sections work as XML defines them. SOAP walkthroughs send the whole
 envelope with `curl --data-binary @-`.
 
-The GraphQL API takes JSON (`query`, `variables`, `operationName`) on `POST /graphql`, or an array of such
-operations. Public queries need no account; signed-in fields use the shop's session cookie, as the REST API does.
+The GraphQL APIs take JSON (`query`, `variables`, `operationName`) on `POST /graphql`, `/graphql/app`,
+`/graphql/hub` and `/graphql/stores`; `/graphql` and `/graphql/hub` also take an array of such operations (a
+batch). Public queries need no account; signed-in fields use the shop's session cookie, as the REST API does.
 GraphQL walkthroughs send the exact JSON body with `curl`, and the extraction labs give a short Python script.
+Very Hard and Insane walkthroughs end with a complete solution script for every API.
 
 ## Repository layout
 
@@ -272,16 +291,19 @@ app/
 │   ├── shop/               NexaMart2 (Node.js 24, Express 5, Nunjucks); one image, two builds
 │   │   └── src/            server.js, context.js (sessions, CSRF, lab binding), db.js (per-lab connections),
 │   │                       dispatch.js, observe.js, validation.js, features/ (secure code, #region markers;
-│   │                       api.js REST, soap.js SOAP, graphql.js GraphQL), soap/ (XML parser, WSDL), openapi.js,
-│   │                       vulnerable/ (one module per lab, with a header)
+│   │                       api.js and api-hard.js REST, soap.js and soap-returns.js SOAP, graphql.js and
+│   │                       graphql-hub.js GraphQL, hard-pages.js the pages of the Very Hard and Insane labs),
+│   │                       soap/ (XML parser, WSDLs), openapi.js, vulnerable/ (one module per lab, with a header)
 │   ├── python/             one image for the academy, the validator and the test runner
 │   ├── academy/            training dashboard (Flask)
 │   ├── validator/          lab state authority: seed, provisioning, reset, tickets, rules, watchdogs (Flask)
 │   ├── mongo/              MongoDB 8.0.38 image with the provisioning account
 │   ├── redis/              Redis 8.2.11 image, configuration and ACL bootstrap (used twice)
 │   └── couchdb/            CouchDB 3.5.3 image without the Fauxton UI
-├── tests/e2e/              end-to-end suite (every lab: benign use, exploit, patched build, reset)
-└── tools/probes/           engine probe scripts that established the engine behaviour the labs rely on
+├── tests/                  e2e/ (every lab: benign use, exploit, patched build, reset), selftest.py,
+│                           launcher/ (address switch, test counting), host/ (solve pill and switch)
+└── tools/                  generate_lab_catalog.py, verify_compose.py, count_tests.py, capture_academy.py,
+                            probes/ (engine probe scripts that established the behaviour the labs rely on)
 ```
 
 ## Documentation
@@ -310,7 +332,9 @@ The end-to-end lab suite checks every lab four ways: the feature works normally 
 exploit makes the validator report the lab solved by the expected rule; the same exploit against the patched
 build fails, leaves the lab unsolved and leaks no target record; and a reset gives a new generation and new
 secrets while keeping progress. Blind labs extract their secrets end to end (character-class bisection, and
-timing for BLIND-02).
+timing for BLIND-02). For the 24 Very Hard and Insane labs the exploit is the walkthrough's own solution script,
+run as it is against both builds: it must solve the lab in the vulnerable build and exit with an error, the lab
+unsolved, in the patched one.
 
 The solve-pill suite opens NexaMart2 in this machine's headless Chromium (or Google Chrome; set
 `NEXAMART2_CHROMIUM` to use another path) with a fresh profile, against the throwaway copy: the pill shows on
@@ -329,14 +353,14 @@ Last full run (`./nexamart2 test`, ALL TEST SUITES PASSED):
 |---|---|
 | Compose and binding checks (`tools/verify_compose.py`, host) | 1 passed |
 | Launcher: address switch and test counting (`tests/launcher`, host, standard library) | 25 passed |
-| Shop units (`node:test`, offline) | 84 passed |
-| Validator units (pytest, offline) | 12 passed |
-| Academy units (pytest, offline) | 309 passed |
+| Shop units (`node:test`, offline) | 85 passed |
+| Validator units (pytest, offline) | 13 passed |
+| Academy units (pytest, offline) | 310 passed |
 | End-to-end: 71 labs × 4 checks, business workflows, isolation, branding, manifests, solve notification | 329 passed (284 of them lab checks) |
 | Self-test (`tests/selftest.py`: move, act, hud, secure, reset, isolation) | 6 passed |
 | Solve pill on the first launch only, gone once picked (`tests/host/test_solve_pill_browser.py`, host Chromium, test copy) | 4 passed |
 | Solve switch survives restarts, stop/up and reset (`tests/host/test_solve_switch_restarts.py`, test copy) | 4 passed |
-| **TOTAL** | **774 passed, 0 failed, 0 skipped** |
+| **TOTAL** | **777 passed, 0 failed, 0 skipped** |
 
 ## Scope and limitations
 
@@ -347,13 +371,18 @@ Last full run (`./nexamart2 test`, ALL TEST SUITES PASSED):
 - **Containers share the host kernel.** The isolation (internal networks, no host mounts, no capabilities,
   resource limits) protects the host from the lab's intended attack surface, which is database queries. It is
   not a sandbox for hostile code.
-- **Server-side JavaScript is enabled in MongoDB** because BOOL-02, BLIND-02 and SEC-01 need `$where`.
+- **Server-side JavaScript is enabled in MongoDB** because BOOL-02, BLIND-02, SEC-01, SOAP-VH-02 and GQL-VH-04
+  need `$where`.
   MongoDB 8.0 deprecates `$where`, `$function` and `$accumulator` but still runs them; a future major release may
-  remove them. The patched build uses no server-side JavaScript. Every lab query is bounded to 4 s.
+  remove them. The patched build uses no server-side JavaScript. Every lab query is bounded to 4 s, except SOAP-02's
+  UsernameToken lookup, which the watchdog stops at 10 s.
 - **Redis licence.** The range pulls the official `redis:8.2.11-alpine` image, which is licensed under RSALv2,
   SSPLv1 or AGPLv3. This repository references that image and does not redistribute Redis.
 - **Training integrity, not security, is at stake inside a lab.** A learner who controls a lab's queries can
-  read and change that lab's own data. That cannot reach other labs, the validator's ground truth or the host.
+  read and change that lab's own data. That cannot reach other labs' data, the validator's ground truth or the
+  host. One gap: Redis does not filter `SCAN` by ACL key patterns, so RED-02's Lua injection can list other labs'
+  Redis key names (not their values), and GQL-08, REST-INS-03, SOAP-INS-03 and GQL-VH-03 keep their codes in key
+  names (see the [security model](docs/security-model.md)).
 
 Use this range only for authorised training on systems you own. See the
 [security model](docs/security-model.md) for details.

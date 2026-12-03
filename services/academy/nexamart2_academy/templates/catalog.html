@@ -9,8 +9,9 @@
   <div class="card card-pad">
     <h1>NoSQL injection labs</h1>
     <p class="muted">Find, exploit, understand and fix NoSQL injection in NexaMart2, a working online store backed by
-      MongoDB, Redis and CouchDB. Every lab is a real NexaMart2 feature running on its own freshly seeded data; launch
-      it again against the patched build to watch the same request fail while the feature keeps working.</p>
+      MongoDB, Redis and CouchDB: {{ total }} labs on five levels, Beginner to Insane, in the store's pages and in its REST, SOAP
+      and GraphQL APIs. Every lab is a real NexaMart2 feature running on its own freshly seeded data; launch it again
+      against the patched build to watch the same request fail while the feature keeps working.</p>
     <div class="bars wide">
       {% for key, label, tally in category_stats %}{{ bar_line(label, tally) }}{% endfor %}
     </div>

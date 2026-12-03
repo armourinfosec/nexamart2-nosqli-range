@@ -194,7 +194,7 @@ services:
     cpus: 1.0
     mem_limit: 1536m
     memswap_limit: 1536m
-    # 23 databases x ~26 collections and their indexes are several thousand WiredTiger files.
+    # 72 databases (71 labs and the live store) x ~35 collections and their indexes are several thousand WiredTiger files.
     ulimits:
       nofile: { soft: 64000, hard: 64000 }
     healthcheck:

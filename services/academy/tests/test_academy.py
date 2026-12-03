@@ -472,7 +472,8 @@ def test_accounts_page(client):
     html = client.get("/accounts").get_data(as_text=True)
     for text in ("jordan.blake@example.net", "Jordan-Shops-2026", "sam.ortiz", "Support-Desk-2026", "lee.nakamura",
                  "Flagship-Store-2026", "noor.haddad", "Insights-2026", "partners@trailhead-media.example",
-                 "Trailhead-2026", "seller@copperleaf.example", "Copperleaf-2026", "/admin/login", "/account/login"):
+                 "Trailhead-2026", "seller@copperleaf.example", "Copperleaf-2026", "/admin/login", "/account/login",
+                 "swiftship", "Swiftship-2026", "copperleaf-erp", "Copperleaf-ERP-2026", "/partners/portal"):
         assert text in html
 
 
@@ -505,8 +506,14 @@ def test_environment_page(docs_dir):
     client = make_app(docs_dir, academy_public_url="http://127.0.0.1:8690").test_client()
     html = client.get("/environment").get_data(as_text=True)
     for text in ("MongoDB 8.0.38", "Redis (search) 8.2.11", "CouchDB 3.5.3", "8680", "8690", "4000 ms",
-                 "deprecates server-side JavaScript", "BOOL-02", "BLIND-02", "SEC-01", "no admin UI"):
+                 "deprecates server-side JavaScript", "BOOL-02", "BLIND-02", "SEC-01", "SOAP-VH-02", "GQL-VH-04", "no admin UI"):
         assert text in html
+
+
+def test_catalogue_intro_names_every_level_and_api(client):
+    html = client.get("/").get_data(as_text=True)
+    assert f"{len(CATALOG.labs)} labs on five levels, Beginner to Insane" in html and "REST, SOAP" in html and "GraphQL APIs" in html
+    assert len(CATALOG.labs) == 71
 
 
 def test_docs_render_safely(client):

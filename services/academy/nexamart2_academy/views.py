@@ -24,16 +24,17 @@ LIVE = "LIVE"
 # The engines the validator reports, in display order: (key, label, what it holds).
 ENGINE_ROWS = (
     ("mongodb", "MongoDB", "Orders, accounts, catalogue, coupons, reports (most labs)"),
-    ("redis-search", "Redis (search)", "Catalogue search index (RED-01)"),
-    ("redis-drops", "Redis (drops)", "Limited-drop stock and reservations (RED-02)"),
-    ("couchdb", "CouchDB", "Seller Hub payouts and statements (CDB-01, CDB-02)"),
+    ("redis-search", "Redis (search)", "Catalogue search index (RED-01, SOAP-04, GQL-04, REST-VH-03)"),
+    ("redis-drops", "Redis (drops)", "Limited-drop stock, reservations and other keyed records (RED-02, REST-06, GQL-08, "
+                                     "REST-INS-03, SOAP-INS-03, GQL-VH-03)"),
+    ("couchdb", "CouchDB", "Seller Hub payouts, statements and listings (CDB-01, CDB-02 and the CouchDB API labs)"),
 )
 
 ACCOUNTS = (
     {"username": "jordan.blake@example.net", "password": "Jordan-Shops-2026", "kind": "Customer",
-     "login": "/account/login", "role": "Customer of the store", "labs": "Most storefront labs"},
+     "login": "/account/login", "role": "Customer of the store", "labs": "Most storefront labs and the customer API labs"},
     {"username": "sam.ortiz", "password": "Support-Desk-2026", "kind": "Back office",
-     "login": "/admin/login", "role": "Support agent, EU", "labs": "OPR-03"},
+     "login": "/admin/login", "role": "Support agent, EU", "labs": "AUTH-02, OPR-03"},
     {"username": "lee.nakamura", "password": "Flagship-Store-2026", "kind": "Back office",
      "login": "/admin/login", "role": "Store manager, S-01", "labs": "AGG-02"},
     {"username": "noor.haddad", "password": "Insights-2026", "kind": "Back office",
@@ -41,10 +42,17 @@ ACCOUNTS = (
     {"username": "partners@trailhead-media.example", "password": "Trailhead-2026", "kind": "Affiliate",
      "login": "/account/login", "role": "Affiliate partner", "labs": "AGG-01"},
     {"username": "seller@copperleaf.example", "password": "Copperleaf-2026", "kind": "Seller Hub",
-     "login": "/account/login", "role": "Seller S-1043 (Copperleaf Home)", "labs": "MDB-01, CDB-01, CDB-02"},
+     "login": "/account/login", "role": "Seller S-1043 (Copperleaf Home)",
+     "labs": "MDB-01, CDB-01, CDB-02, REST-08, GQL-06, REST-VH-04, SOAP-INS-04, GQL-INS-03"},
+    {"username": "swiftship", "password": "Swiftship-2026", "kind": "SOAP partner",
+     "login": "/partners/portal", "role": "Carrier partner Swiftship Couriers (WS-Security UsernameToken)",
+     "labs": "SOAP-01 to SOAP-07, SOAP-VH-01 to SOAP-VH-03, SOAP-INS-01 to SOAP-INS-03"},
+    {"username": "copperleaf-erp", "password": "Copperleaf-ERP-2026", "kind": "SOAP partner",
+     "login": "/developers", "role": "Copperleaf Home's ERP sync account (WS-Security UsernameToken)",
+     "labs": "SOAP-08, SOAP-VH-04, SOAP-INS-04"},
 )
 
-SERVER_SIDE_JS_LABS = ("BOOL-02", "BLIND-02", "SEC-01")
+SERVER_SIDE_JS_LABS = ("BOOL-02", "BLIND-02", "SEC-01", "SOAP-VH-02", "GQL-VH-04")
 
 
 # ---------------------------------------------------------------------------- helpers

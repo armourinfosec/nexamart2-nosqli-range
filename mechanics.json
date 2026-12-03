@@ -108,8 +108,14 @@
   {
    "name": "server-side JavaScript labs",
    "group": "labs",
-   "value": 3,
-   "source": "services/shop/src/vulnerable (BOOL-02, BLIND-02, SEC-01)"
+   "value": 5,
+   "source": "services/shop/src/vulnerable (BOOL-02, BLIND-02, SEC-01, SOAP-VH-02, GQL-VH-04; usesServerSideJs)"
+  },
+  {
+   "name": "very hard and insane labs per API type",
+   "group": "labs",
+   "value": "4 Very Hard and 4 Insane each for REST, SOAP and GraphQL",
+   "source": "templates/hard-labs.md; manifests difficulty and api"
   },
   {
    "name": "primary CWE",
@@ -204,6 +210,48 @@
    "group": "limits",
    "value": 10,
    "source": "services/shop/src/features/cart.js"
+  },
+  {
+   "name": "REST batch size",
+   "group": "limits",
+   "value": 50,
+   "source": "services/shop/src/features/api.js BATCH_MAX"
+  },
+  {
+   "name": "REST coupon checks per minute",
+   "group": "limits",
+   "value": 20,
+   "source": "services/shop/src/features/api.js COUPON_CHECKS_PER_MINUTE"
+  },
+  {
+   "name": "GraphQL batch size (/graphql, /graphql/hub)",
+   "group": "limits",
+   "value": 40,
+   "source": "services/shop/src/features/graphql.js, graphql-hub.js BATCH_MAX"
+  },
+  {
+   "name": "GraphQL price-list checks per minute",
+   "group": "limits",
+   "value": 10,
+   "source": "services/shop/src/features/graphql.js LIMITS"
+  },
+  {
+   "name": "GraphQL early-access checks per minute",
+   "group": "limits",
+   "value": 12,
+   "source": "services/shop/src/features/graphql.js LIMITS"
+  },
+  {
+   "name": "hub registry-access checks",
+   "group": "limits",
+   "value": "3 per operation, 10 a minute",
+   "source": "services/shop/src/features/graphql-hub.js LIMITS, runOperation"
+  },
+  {
+   "name": "hub API query depth",
+   "group": "limits",
+   "value": 8,
+   "source": "services/shop/src/features/graphql-hub.js MAX_DEPTH"
   },
   {
    "name": "till PIN attempts before lockout",
@@ -339,14 +387,14 @@
   {
    "name": "shop unit tests",
    "group": "tests",
-   "value": 84,
+   "value": 85,
    "source": "services/shop/test/*.test.js"
   },
   {
    "name": "academy unit tests",
    "group": "tests",
-   "value": 309,
-   "source": "services/academy/tests/test_academy.py (309 passed, 0 skipped)"
+   "value": 310,
+   "source": "services/academy/tests/test_academy.py (310 passed, 0 skipped)"
   },
   {
    "name": "launcher tests",
@@ -375,14 +423,14 @@
   {
    "name": "whole test run",
    "group": "tests",
-   "value": 774,
-   "source": "./nexamart2 test: TOTAL: 774 passed, 0 failed, 0 skipped"
+   "value": 777,
+   "source": "./nexamart2 test: TOTAL: 777 passed, 0 failed, 0 skipped"
   },
   {
    "name": "validator unit tests",
    "group": "tests",
-   "value": 12,
-   "source": "services/validator/tests/test_validator.py (12 passed)"
+   "value": 13,
+   "source": "services/validator/tests/test_validator.py (13 passed)"
   },
   {
    "name": "all end-to-end tests",

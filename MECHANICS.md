@@ -27,15 +27,17 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 | By engine | MongoDB 51 · Redis 10 · CouchDB 10 | manifests (`engine`) |
 | By difficulty | Beginner 13 · Intermediate 19 · Advanced 15 · Very Hard 12 · Insane 12 | manifests (`difficulty`) |
 | By category | operator 3 · auth 3 · boolean 2 · blind 2 · json-api 2 · aggregation 3 · second-order 2 · engine 5 · rest-api 17 · soap-api 16 · graphql-api 16 | manifests (`category`) |
-| API labs by technique | REST: operator 2 · json-api 1 · aggregation 1 · second-order 1 · engine 2 · boolean 1 · blind 1; SOAP: operator 2 · auth 1 · aggregation 1 · second-order 1 · engine 2 · blind 1; GraphQL: json-api 1 · operator 1 · boolean 1 · engine 1 · auth 1 · second-order 1 · aggregation 1 · blind 1 | manifests (`technique`) |
+| API labs (Beginner to Advanced) by technique | REST: operator 2 · json-api 1 · aggregation 1 · second-order 1 · engine 2 · boolean 1 · blind 1; SOAP: operator 2 · auth 1 · aggregation 1 · second-order 1 · engine 2 · blind 1; GraphQL: json-api 1 · operator 1 · boolean 1 · engine 1 · auth 1 · second-order 1 · aggregation 1 · blind 1 | manifests (`technique`) |
+| Very Hard and Insane labs by technique | REST: operator 1 · boolean 1 · blind 1 · json-api 1 · aggregation 1 · second-order 1 · engine 2; SOAP: operator 2 · auth 1 · blind 1 · aggregation 1 · second-order 1 · engine 2; GraphQL: auth 1 · boolean 1 · blind 1 · json-api 2 · second-order 2 · engine 1 | manifests (`technique`); every category at least once (tests/e2e/test_manifests.py) |
+| Very Hard and Insane split | 4 Very Hard and 4 Insane per API type (REST, SOAP, GraphQL); Insane labs chain two or more techniques (`chain_techniques`) | templates/hard-labs.md; manifests |
 | Primary CWE | CWE-943 on every lab (no SQL, so no CWE-89) | manifests (`cwe.primary`) |
-| Server-side JavaScript labs | 3 (BOOL-02, BLIND-02, SEC-01) | services/shop/src/vulnerable/*.js (`usesServerSideJs`) |
+| Server-side JavaScript labs | 5 (BOOL-02, BLIND-02, SEC-01, SOAP-VH-02, GQL-VH-04) | services/shop/src/vulnerable/*.js (`usesServerSideJs`) |
 
 ## Safety bounds
 
 | Value | Default | Source |
 |---|---|---|
-| maxTimeMS on every lab query | 4000 ms (`LAB_MAX_QUERY_MS`) | docker-compose.yml; PLAN.md §6; probe: maxTimeMS 2000 stopped a 10 s `sleep()` at 2002 ms |
+| maxTimeMS on every lab query | 4000 ms (`LAB_MAX_QUERY_MS`); not on SOAP-02's UsernameToken lookup (services/shop/src/vulnerable/soap02-usernametoken.js) | docker-compose.yml; PLAN.md §6; probe: maxTimeMS 2000 stopped a 10 s `sleep()` at 2002 ms |
 | Concurrent `$where` queries per session | 2 (`LAB_MAX_JS_QUERIES`), extras get HTTP 429 | services/shop/src/jslimit.js |
 | Watchdog | kills lab operations running ≥ 10 s, checks every 5 s | nexamart2_validator/watchdog.py |
 | Redis Lua busy threshold | 1000 ms; SCRIPT KILL after 2 s, SHUTDOWN NOSAVE if the script wrote | services/redis/redis.conf, watchdog.py |
@@ -48,6 +50,10 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 | NexaMart2's "Solve messages" pill | first launch only: every page of the first tab that opens the app in a browser (`localStorage` `solve-notify:launched`, `sessionStorage` `solve-notify:first-launch`), until On or Off is picked in it; the pick clears the tab's mark, so it does not come back | nexamart2_academy/solve_notification/notify.js (shared, unchanged) |
 | Self-healing | instances in error or stuck preparing > 120 s are re-provisioned every 30 s | nexamart2_validator/provision.py (`heal`) |
 | Gift-card balance checks (patched build) | 10 per minute per session | services/shop/src/features/cart.js |
+| REST batch and coupon checks | batches of up to 50 requests; 20 coupon checks a minute | services/shop/src/features/api.js (`BATCH_MAX`, `COUPON_CHECKS_PER_MINUTE`) |
+| GraphQL batches | up to 40 operations on `/graphql` and `/graphql/hub`; `/graphql/app` and `/graphql/stores` take one operation | services/shop/src/features/graphql.js, graphql-hub.js (`BATCH_MAX`) |
+| GraphQL code checks per client | price-list access 10 a minute, early access 12 a minute, registry access 3 per operation and 10 a minute | graphql.js, graphql-hub.js (`LIMITS`) |
+| Hub API query depth | 8 levels (fragments followed) | graphql-hub.js (`MAX_DEPTH`) |
 | Till PIN lockout | 5 wrong PINs lock for 15 min | services/shop/src/features/pos.js |
 | Email sign-in code | 6 digits, 10 min, 5 attempts | services/shop/src/features/account.js |
 | Reset link | 30 min; 20 chars `[a-z0-9]` stored as is (shipped build) or 32 random bytes stored as SHA-256 (patched build) | account.js |
@@ -79,6 +85,7 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 | audit log entries | 2000 | seed.py |
 | affiliates / commissions / payouts | 20 / 398 / 70 | seed.py |
 | CouchDB Seller Hub documents | 990 (30 sellers) | seed.py `sellerhub_docs()` |
+| Very Hard and Insane lab data | each lab's own collections, Redis keys and CouchDB documents, rebuilt with its instance | nexamart2_validator/seed_hard.py (`for_lab`, `redis_for`) |
 | Redis search hashes | 171 (every non-archived product) | seed.py `search_rows()` |
 
 ## Secrets regenerated on every reset
@@ -93,18 +100,19 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 | Key-account number | `####-####` | provision.py |
 | Seller API key | `nm2_sk_` + 32 hex | provision.py |
 | Lab database, Redis and CouchDB accounts | 18–24 URL-safe characters | provision.py |
+| Very Hard and Insane lab secrets (passcodes, PINs, access, release, override and transfer codes, payout accounts) | per lab, for example 8 or 10 characters of `A–Z 2–9` (no I, O) or 6 digits | seed_hard.py (`code()`, `secrets`) |
 
 ## Tests
 
 | Suite | Tests | Source |
 |---|---|---|
 | End-to-end lab regression (71 labs × benign, exploit vulnerable, exploit secure, reset) | 284 | tests/e2e/test_labs.py (284 passed) |
-| Shop units (node:test) | 84 | services/shop/test/*.test.js (84 passed) |
-| Academy units (pytest) | 309 | services/academy/tests/test_academy.py (309 passed, 0 skipped) |
+| Shop units (node:test) | 85 | services/shop/test/*.test.js (85 passed) |
+| Academy units (pytest) | 310 | services/academy/tests/test_academy.py (310 passed, 0 skipped) |
 | Launcher: address switch and test counting (unittest, host) | 25 | tests/launcher/*.py (25 passed) |
 | Self-test steps (tests/selftest.py, in the test copy) | 6 | ./nexamart2 test (6 passed) |
 | Solve pill on the first launch only, gone once picked (host Chromium, test copy) | 4 | tests/host/test_solve_pill_browser.py (4 passed) |
 | Solve switch survives restarts, stop/up and reset (host, test copy) | 4 | tests/host/test_solve_switch_restarts.py (4 passed) |
-| Whole `./nexamart2 test` run | 571 | TOTAL: 571 passed, 0 failed, 0 skipped |
-| Validator units (pytest) | 10 | services/validator/tests/test_validator.py (10 passed) |
-| All end-to-end tests (labs, business workflows, isolation, branding, manifests, solve notification) | 231 | tests/e2e (231 passed in the full `./nexamart2 test` run) |
+| Whole `./nexamart2 test` run | 777 | TOTAL: 777 passed, 0 failed, 0 skipped |
+| Validator units (pytest) | 13 | services/validator/tests/test_validator.py (13 passed) |
+| All end-to-end tests (labs, business workflows, isolation, branding, manifests, solve notification) | 329 | tests/e2e (329 passed in the full `./nexamart2 test` run) |

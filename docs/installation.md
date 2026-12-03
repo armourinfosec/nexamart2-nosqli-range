@@ -15,7 +15,7 @@ trusted, isolated lab network, see **Reaching the range from another machine** b
 | CPU | Any modern CPU. The first start spends some time preparing the lab databases. |
 | Network | Internet access while the images are pulled and built (npm and pip downloads). None at run time. |
 | Host tools | A POSIX shell with `bash`, `curl`, `od` and `ip` (to check an address given to `up`) for the launcher. `ss` is used, if present, to detect busy ports. |
-| Free ports | `127.0.0.1:8680` (NexaMart2) and `127.0.0.1:8690` (academy), or the same ports on the address you give `up`. |
+| Free ports | `127.0.0.1:8680` (NexaMart2, including its REST, SOAP and GraphQL APIs) and `127.0.0.1:8690` (academy), or the same ports on the address you give `up`. No other port is published. |
 
 Python 3 (standard library only) and Chromium (or Google Chrome; `NEXAMART2_CHROMIUM` names another path) are
 needed on the host for `./nexamart2 test`, which checks the compose file and the launcher there and opens
@@ -39,14 +39,23 @@ This:
 6. waits until NexaMart2 and the academy answer on the published address, then prints the URLs.
 
 The first build takes several minutes. When the containers are up, the validator prepares the **live store**
-first and then the **71 lab databases in the background** (MongoDB database, accounts, validators, indexes and
-seed for each, plus their Redis namespaces and the CouchDB Seller Hub databases). Lab cards in the academy show
-**Preparing** until their instance is ready; you can start with any lab that already shows its normal status.
+first and then the **71 lab databases in the background, four at a time** (MongoDB database, accounts, validators,
+indexes and seed for each, plus their Redis namespaces and the CouchDB Seller Hub databases). The launcher waits
+only for NexaMart2 and the academy to answer, not for the labs. Lab cards in the academy show **Preparing** until
+their instance is ready; you can start with any lab that already shows its normal status.
 
 | Interface | URL |
 |---|---|
 | NexaMart2 (business application) | http://127.0.0.1:8680 |
 | NoSQLi Range academy (training dashboard) | http://127.0.0.1:8690 |
+
+NexaMart2's own APIs, which the API labs use, answer on the same port through the same gateway:
+
+| API | Address | Description |
+|---|---|---|
+| REST (the app API) | `http://127.0.0.1:8680/api/v2` | OpenAPI 3.1 at `/api/v2/openapi.json` |
+| SOAP (partner services, SOAP 1.1 and 1.2) | `/soap/FulfilmentService`, `/soap/ReturnsService`, `/soap/SellerSyncService` | WSDL at `?wsdl` on each |
+| GraphQL | `/graphql`, `/graphql/app`, `/graphql/hub`, `/graphql/stores` | introspection on `/graphql` and `/graphql/hub` |
 
 Open the academy, choose a lab and press **Launch lab**.
 
@@ -77,19 +86,29 @@ address can use NexaMart2 and its deliberate flaws. Give `up` one of this machin
 ## Accounts
 
 All accounts and data are synthetic. Each lab page lists the accounts it needs; the academy's **Accounts** page
-lists them all.
+lists them all. The 27 labs not named in the table need no account.
 
-| Account | Password | Sign in at | Who |
-|---|---|---|---|
-| `jordan.blake@example.net` | `Jordan-Shops-2026` | `/account/login` | Customer (EU), customer reference `C-104233` |
-| `sam.ortiz` | `Support-Desk-2026` | `/admin/login` | Support agent, region EU |
-| `lee.nakamura` | `Flagship-Store-2026` | `/admin/login` | Store manager, S-01 Downtown Flagship |
-| `noor.haddad` | `Insights-2026` | `/admin/login` | Analyst |
-| `partners@trailhead-media.example` | `Trailhead-2026` | `/account/login` | Affiliate partner (Trailhead Media) |
-| `seller@copperleaf.example` | `Copperleaf-2026` | `/account/login` | Seller S-1043, Copperleaf Home (Seller Hub at `/seller`) |
+| Account | Password | Sign in at | Who | Used in |
+|---|---|---|---|---|
+| `jordan.blake@example.net` | `Jordan-Shops-2026` | `/account/login` | Customer (EU), customer reference `C-104233` | OPR-02, BOOL-01, BLIND-02, API-02, SEC-01, SEC-02, RED-02, REST-01, REST-03, REST-05, REST-07, REST-09, GQL-05, REST-INS-04, GQL-VH-04, GQL-INS-04 |
+| `sam.ortiz` | `Support-Desk-2026` | `/admin/login` | Support agent, region EU | OPR-03, AUTH-02 |
+| `lee.nakamura` | `Flagship-Store-2026` | `/admin/login` | Store manager, S-01 Downtown Flagship | AGG-02 |
+| `noor.haddad` | `Insights-2026` | `/admin/login` | Analyst | AGG-03 |
+| `partners@trailhead-media.example` | `Trailhead-2026` | `/account/login` | Affiliate partner (Trailhead Media) | AGG-01 |
+| `seller@copperleaf.example` | `Copperleaf-2026` | `/account/login` | Seller S-1043, Copperleaf Home (Seller Hub at `/seller`) | MDB-01, CDB-01, CDB-02, REST-08, GQL-06, REST-VH-04, SOAP-INS-04, GQL-INS-03 |
+| `swiftship` | `Swiftship-2026` | WS-Security `UsernameToken` in the SOAP Header; also the partner portal, `/partners/portal` | Carrier partner Swiftship Couriers, carrier `SWIFT` | SOAP-01 to SOAP-07, SOAP-VH-01 to SOAP-VH-03, SOAP-INS-01 to SOAP-INS-03 |
+| `copperleaf-erp` | `Copperleaf-ERP-2026` | WS-Security `UsernameToken` in the SOAP Header | ERP integration of seller S-1043, Copperleaf Home | SOAP-08, SOAP-VH-04, SOAP-INS-04 |
+
+The SOAP services take the partner account as a WS-Security `UsernameToken` with a plain-text password
+(`PasswordText`) in the SOAP Header of every request. The REST and GraphQL APIs use the website's session for
+signed-in calls instead: sign in on the website in the browser where you launched the lab and send its cookies
+(`nexamart2_lab`, `nexamart2_build`, `nexamart2_sid`). Send `nexamart2_lab` and `nexamart2_build` with SOAP
+requests too, so that they reach your lab instance.
 
 The administrator's password, the staff coupon, the corporate gift card, the target licence key, the POS PIN,
-Margaret Ellison-Vance's account number and the seller API key are random and change on every reset. Mail that
+Margaret Ellison-Vance's account number and the seller API key are random and change on every reset, and so are
+the passwords of the partner accounts you are not given, the delivery PIN, the administrator's device token, the
+trade price-list code and the keys, tokens, passcodes and codes of the Very Hard and Insane labs. Mail that
 NexaMart2 sends to the addresses above (sign-in codes, reset links) appears on the academy's **Mailbox** page.
 
 ## Commands
@@ -101,7 +120,7 @@ NexaMart2 sends to the addresses above (sign-in codes, reset links) appears on t
 | `./nexamart2 down` | Stop and remove containers, networks, volumes and the range's images; `.env` is kept |
 | `./nexamart2 status` | `docker compose ps` and the URLs, read from the running gateway |
 | `./nexamart2 logs [service]` | Follow the logs of every service or of one: `gateway`, `shop`, `shop-secure`, `academy`, `validator`, `mongo`, `redis-search`, `redis-drops`, `docstore` |
-| `./nexamart2 test [pytest args]` | Run every test suite in a separate, throwaway copy of the range (project `nexamart2-nosqli-test`, subnets `172.30.66–69.0/24`, random loopback ports), removed afterwards. Ends with `TOTAL: N passed, N failed, N skipped`; a failed or skipped test fails the run |
+| `./nexamart2 test [pytest args]` | Run every test suite in a separate, throwaway copy of the range (project `nexamart2-nosqli-test`, subnets `172.30.66–69.0/24`, random loopback ports), removed afterwards. The copy gets 420 s to become healthy; pytest arguments go to the end-to-end suite. Ends with `TOTAL: N passed, N failed, N skipped`; a failed or skipped test fails the run |
 | `./nexamart2 reset [<LAB-ID>]` | Restore one lab (for example `./nexamart2 reset OPR-01`) or, without an id, every lab and the live store. Academy progress is kept. The range must be running |
 
 The academy offers the same resets: **Reset lab** on each lab page and **Reset all labs** on the Progress page. **Reset all progress** on the Progress page clears your hints, solutions viewed and solved
