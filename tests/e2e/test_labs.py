@@ -525,17 +525,18 @@ def ws_token(user, password, password_attrs=""):
             f'<wsse:Password Type="{PASSWORD_TEXT}"{password_attrs}>{password}</wsse:Password></wsse:UsernameToken></wsse:Security>')
 
 
-def soap(c, op, body="", creds=SWIFT, version="1.1", action=None, token=None):
+def soap(c, op, body="", creds=SWIFT, version="1.1", action=None, token=None, ns=None, path=None):
     """One SOAP call as the walkthroughs write it: the operation in the service namespace, a UsernameToken."""
+    ns, path = ns or SVC, path or SOAP_PATH
     env = "http://www.w3.org/2003/05/soap-envelope" if version == "1.2" else "http://schemas.xmlsoap.org/soap/envelope/"
     xml = (f'<?xml version="1.0" encoding="UTF-8"?>\n<soap:Envelope xmlns:soap="{env}" '
            'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">'
            f'<soap:Header>{token or ws_token(*creds)}</soap:Header>'
-           f'<soap:Body><{op} xmlns="{SVC}">{body}</{op}></soap:Body></soap:Envelope>')
-    act = f"{SVC}#{action or op}"
+           f'<soap:Body><{op} xmlns="{ns}">{body}</{op}></soap:Body></soap:Envelope>')
+    act = f"{ns}#{action or op}"
     headers = ({"Content-Type": f'application/soap+xml; charset=utf-8; action="{act}"'} if version == "1.2"
                else {"Content-Type": "text/xml; charset=utf-8", "SOAPAction": f'"{act}"'})
-    return c.post(SHOP + SOAP_PATH, data=xml.encode(), headers=headers, timeout=30)
+    return c.post(SHOP + path, data=xml.encode(), headers=headers, timeout=30)
 
 
 def xml_items(r, tag):
@@ -1002,6 +1003,60 @@ BENIGN.update({
     "REST-INS-04": b_restins04,
 })
 
+RETURNS = {"ns": "urn:nexamart2:returns:2021", "path": "/soap/ReturnsService"}
+OPS = {"ns": "urn:nexamart2:returns:2021:ops", "path": "/soap/ReturnsService"}
+SYNC = {"ns": "urn:nexamart2:sellersync:2022", "path": "/soap/SellerSyncService"}
+OPEN_RETURNS = "<criteria><status>open</status></criteria>"
+
+
+def b_soapvh03(c, f):
+    assert soap(c, "FindReturns", OPEN_RETURNS, **RETURNS).status_code == 200
+    session = ('<ConsoleSession xmlns="urn:nexamart2:returns:2021"><user>nm2-ops</user>'
+               f'<token>cs_{"0" * 32}</token></ConsoleSession>')
+    r = soap(c, "FindReturns", OPEN_RETURNS, token=session, **RETURNS)
+    assert r.status_code == 500 and "console session is not valid" in fault_of(r), r.text
+
+
+def portal_login(c):
+    c.form("/partners/portal", {"username": SWIFT[0], "password": SWIFT[1]}, page="/partners/portal")
+
+
+def b_soapins01(c, f):
+    r = soap(c, "SetNotificationRule", "<rule><name>Open returns</name><match><status>open</status></match></rule>", version="1.2", **RETURNS)
+    assert r.status_code == 200 and "<saved>true</saved>" in r.text, r.text
+    portal_login(c)
+
+
+def b_soapins02(c, f):
+    r = soap(c, "IssueOpsTicket", "<username>nm2-ops</username><pin>000000</pin>", **OPS)
+    assert r.status_code == 500 and "not accepted" in fault_of(r), r.text
+    assert c.page("/ops/returns").status_code == 401
+
+
+def b_soapins04(c, f):
+    c.login(*SELLER)
+    page = c.page("/seller/integrations").text
+    own = re.search(r"<code>(S-1043:int-[0-9a-f]{12})</code>", page).group(1)
+    r = c.api(f"/api/v2/seller/integrations/{own}/events/search", {"filter": {"status": "delivered"}})
+    assert r.status_code == 200 and all(e["seller_id"] == "S-1043" and e["kind"] == "delivery" for e in r.json()["events"]), r.text
+
+
+def own_events(c):
+    own = re.search(r"<code>(S-1043:int-[0-9a-f]{12})</code>", c.page("/seller/integrations").text).group(1)
+    return c.api(f"/api/v2/seller/integrations/{own}/events/search", {}).json()["events"]
+
+
+BENIGN.update({
+    "SOAP-VH-01": lambda c, f: soap(c, "FindReturns", OPEN_RETURNS, **RETURNS),
+    "SOAP-VH-02": lambda c, f: soap(c, "ValidateReturnLabel", "<raNumber>RA-KAD-0001</raNumber><labelCode>ABCD2345</labelCode>", **RETURNS),
+    "SOAP-VH-03": b_soapvh03,
+    "SOAP-VH-04": lambda c, f: soap(c, "CheckListingSku", "<listing><sku>CPL-107</sku></listing>", creds=ERP, **RETURNS),
+    "SOAP-INS-01": b_soapins01,
+    "SOAP-INS-02": b_soapins02,
+    "SOAP-INS-03": lambda c, f: soap(c, "ListLabelQueues", "<pattern>SWIFT:*</pattern>", **RETURNS),
+    "SOAP-INS-04": b_soapins04,
+})
+
 BENIGN_CHECK = {
     "OPR-02": lambda c: "Discount (WELCOME10)" in c.page("/cart").text,
     "OPR-03": lambda c: "Customers" in c.page("/admin/customers").text,
@@ -1044,6 +1099,19 @@ BENIGN_CHECK = {
     "REST-INS-03": lambda c: {l["store"] for l in c.page("/api/v2/lockers/S-01").json()["lockers"]} == {"S-01"}
     and c.page("/api/v2/lockers/S-01/01/check", params={"code": "AAAAAA"}).json() == {"valid": False},
     "REST-INS-04": lambda c: "Same-day courier available from Easton depot (D-01)" in c.page("/account/delivery").text,
+    "SOAP-VH-01": lambda c: (lambda rows: rows and {r["partner"] for r in rows} == {"swiftship"})(
+        xml_items(soap(c, "FindReturns", '<criteria><status op="in">open,received,refunded</status></criteria>', **RETURNS), "return")),
+    "SOAP-VH-02": lambda c: "<queued>true</queued>" in soap(c, "ValidateReturnLabel", "<raNumber>RA-KAD-0001</raNumber><labelCode>ZZZZ2345</labelCode>", **RETURNS).text
+    and "not accepted" in fault_of(soap(c, "ReprintLabel", "<raNumber>RA-KAD-0001</raNumber><authCode>AAAAAAAAAA</authCode>", **RETURNS)),
+    "SOAP-VH-04": lambda c: "<available>false</available>" in soap(c, "CheckListingSku", "<listing><sku>CPL-107</sku></listing>", creds=ERP, **RETURNS).text
+    and "<available>true</available>" in soap(c, "CheckListingSku", "<listing><sku>CPL-999</sku></listing>", creds=ERP, **RETURNS).text,
+    "SOAP-INS-01": lambda c: 'id="rule-matches">yes<' in c.page("/partners/portal").text,
+    "SOAP-INS-02": lambda c: "RunReturnsAnalytics" in c.page("/soap/ReturnsService?wsdl=ops").text,
+    "SOAP-INS-03": lambda c: {l["queue"] for l in xml_items(soap(c, "ListLabelQueues", "<pattern>SWIFT:*</pattern>", **RETURNS), "label")} == {"SWIFT"}
+    and "No queued label" in fault_of(soap(c, "PeekLabel", "<queue>SWIFT</queue><position>01</position><checksum>AAAAAAAA</checksum>", **RETURNS)),
+    "SOAP-INS-04": lambda c: (lambda listings: listings and {l["seller"] for l in listings} == {"S-1043"})(
+        xml_items(soap(c, "PullListings", "<criteria><status>live</status></criteria>", creds=ERP, **SYNC), "listing"))
+    and {(e["seller_id"], e["kind"]) for e in own_events(c)} == {("S-1043", "delivery")},
 }
 
 

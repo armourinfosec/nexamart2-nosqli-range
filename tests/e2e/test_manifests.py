@@ -23,7 +23,7 @@ API_SPLIT = {"rest": {"Beginner": 3, "Intermediate": 3, "Advanced": 3},  # templ
              "soap": {"Beginner": 3, "Intermediate": 3, "Advanced": 2},
              "graphql": {"Beginner": 2, "Intermediate": 3, "Advanced": 3}}
 HARD_LEVELS = ("Very Hard", "Insane")
-HARD_SPLIT = {"rest": {"Very Hard": 4, "Insane": 4}}  # templates/hard-labs.md (each API type gets its 8 in turn)
+HARD_SPLIT = {"rest": {"Very Hard": 4, "Insane": 4}, "soap": {"Very Hard": 4, "Insane": 4}}  # templates/hard-labs.md (each API type gets its 8 in turn)
 TECHNIQUES = {"operator", "auth", "boolean", "blind", "json-api", "aggregation", "second-order", "engine"}
 LEVELS = ["Beginner", "Intermediate", "Advanced", "Very Hard", "Insane"]
 

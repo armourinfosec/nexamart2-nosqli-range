@@ -172,6 +172,12 @@ function hardPaths() {
         requestBody: body(obj({ sku: { type: 'string', example: 'BBC-107' }, transferCode: { type: 'string', pattern: '^[A-Z0-9]{12}$' } }, ['sku', 'transferCode'])),
         responses: { 202: JSON_OK({ type: 'object' }, 'Transfer requested'), 400: ERROR, 401: ERROR, 404: ERROR } },
     },
+    '/seller/integrations/{id}/events/search': {
+      post: { summary: 'Seller Hub: search the webhook deliveries of your ERP integration', operationId: 'integrationEvents', tags: ['Seller Hub'], security: COOKIE,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', example: 'S-1043:int-0123456789ab' } }],
+        requestBody: body(obj({ filter: obj({ status: { type: 'string', enum: ['delivered', 'retrying'] } }) })),
+        responses: { 200: JSON_OK(obj({ events: { type: 'array', items: { type: 'object' } } })), 400: ERROR, 401: ERROR, 404: ERROR } },
+    },
     '/lockers/{store}': {
       get: { summary: 'Pickup lockers at a store', operationId: 'storeLockers', tags: ['Stores'],
         parameters: [{ name: 'store', in: 'path', required: true, schema: { type: 'string', example: 'S-01' } }],

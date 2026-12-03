@@ -1,0 +1,23 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField, flash %}
+{% block content %}
+<p class="eyebrow">NexaMart2 Partners</p>
+<h1>Reprint a return label</h1>
+{% if label %}
+<div class="panel" id="label-reprint">
+  <p>Label <b>{{ label.id }}</b> (queue {{ label.queue }}, position {{ label.position }}) is ready to print.</p>
+  <p>Prepaid account: <code id="prepaid-account">{{ label.prepaidAccount }}</code></p>
+  <p class="muted small">The reprint is charged to the prepaid account above.</p>
+</div>
+{% else %}
+<p class="muted">Lost or damaged return label? Enter the queue and position it was printed from and the 8-character
+  reprint checksum printed under its barcode. Carriers can check a queued label with <code>PeekLabel</code> on the returns
+  service first.</p>
+{{ flash(null, error) }}
+<form method="post" action="/returns/labels/reprint" class="panel narrow" id="reprint-form">{{ csrfField(csrf) }}
+  <div class="row2"><label>Queue <input name="queue" placeholder="SWIFT" required></label><label>Position <input name="position" placeholder="01" maxlength="2" required></label></div>
+  <label>Reprint checksum <input name="checksum" maxlength="8" autocomplete="off" required></label>
+  <button class="btn">Reprint</button>
+</form>
+{% endif %}
+{% endblock %}

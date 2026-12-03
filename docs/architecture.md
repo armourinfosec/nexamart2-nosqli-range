@@ -15,7 +15,7 @@ launched, observed, validated and reset, and how labs are configured.
 | `shop-secure` | same image | same | NexaMart2, **secure build** (`NEXAMART2_BUILD=secure`). Never loads `src/vulnerable/`. | `front`, `core`, `data` |
 | `academy` | `nexamart2-nosqli-range/python:1.0` (`python:3.12.16-slim`) | Flask 3.1.3, gunicorn 27.0.1, PyYAML, Markdown | Training dashboard on `:8100`: catalogue, lab pages, hints, walkthroughs, code view, progress, accounts, mailbox, environment, docs. No database access: everything goes through the validator. | `front`, `core` |
 | `validator` | same Python image | Flask, pymongo 4.20.2, redis-py 8.2.0, urllib for CouchDB | Lab state authority on `:7100`: seed, provisioning, reset, launch tickets, observations, completion rules, watchdogs. Owns `nm2_training`. | `core`, `data` |
-| `mongo` | `nexamart2-nosqli-range/mongo:8.0` (`mongo:8.0.38`) | MongoDB 8.0.38 | Live store, 55 lab databases and `nm2_training`. Authorisation on, server-side JavaScript on (three labs), JIT off. | `data` |
+| `mongo` | `nexamart2-nosqli-range/mongo:8.0` (`mongo:8.0.38`) | MongoDB 8.0.38 | Live store, 63 lab databases and `nm2_training`. Authorisation on, server-side JavaScript on (four labs), JIT off. | `data` |
 | `redis-search` | `nexamart2-nosqli-range/redis:8.2` (`redis:8.2.11-alpine`) | Redis 8.2 with the Query Engine | Product index for the header's instant search (RED-01). No persistence; reseeded by the validator. | `data` |
 | `redis-drops` | same Redis image | Redis 8.2, Lua, Functions | Limited-release "drops": stock and reservations, one namespace per lab instance (RED-02). No persistence. | `data` |
 | `docstore` | `nexamart2-nosqli-range/couchdb:3.5` (`couchdb:3.5.3`, Fauxton deleted) | CouchDB 3.5.3 | Seller Hub payouts and settlement statements (CDB-01, CDB-02 and the live store). | `data` |
@@ -254,7 +254,7 @@ lock:
    shop containers to drop their pooled clients for that lab.
 
 Sessions bound to the old generation disappear with the old database. Progress is kept. `POST /v1/reset-all`
-(`./nexamart2 reset`) does this for the live store and all 55 labs in turn.
+(`./nexamart2 reset`) does this for the live store and all 63 labs in turn.
 
 ## Background work in the validator
 

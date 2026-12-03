@@ -55,6 +55,14 @@ TARGET_SETS = {
     "REST-INS-02": ("northbound_settlement", "The partner sandbox search returned Northbound Freight's production settlement account."),
     "REST-INS-03": ("staff_parcel", "The locker page opened the staff locker and showed the courier handover sheet."),
     "REST-INS-04": ("night_pin", "The depot API released the night depot's collection PIN for the recovered gate code."),
+    "SOAP-VH-01": ("other_returns", "The returns service listed other partners' return authorisations past the request filter."),
+    "SOAP-VH-02": ("master_label", "The returns service reprinted the Key Accounts master label with its extracted authorisation code."),
+    "SOAP-VH-03": ("ops_partner", "The returns service accepted a console session header as the operations account nm2-ops."),
+    "SOAP-VH-04": ("consignment_release", "The returns service released Northwind Pottery's consignment with its extracted release code."),
+    "SOAP-INS-01": ("refund_settlement", "The returns service approved the Key Accounts refund with its extracted approval code."),
+    "SOAP-INS-02": ("refund_account", "The returns analytics joined the refund accounts and returned the Key Accounts refund account."),
+    "SOAP-INS-03": ("kad_label", "The label reprint page showed the Key Accounts priority label and its prepaid account."),
+    "SOAP-INS-04": ("northwind_signing", "The integration events API returned Northwind Pottery's webhook signing key."),
 }
 
 

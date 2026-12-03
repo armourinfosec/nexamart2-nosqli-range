@@ -65,6 +65,7 @@ app.use(express.urlencoded({ extended: true, limit: '32kb', parameterLimit: 200,
 // the GraphQL API (/graphql, /graphql/app) takes JSON only.
 app.use(require('./features/api'));
 app.use(require('./features/soap'));
+app.use(require('./features/soap-returns'));
 app.use(require('./features/graphql'));
 app.use(context.csrf);
 

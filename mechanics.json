@@ -54,25 +54,25 @@
   {
    "name": "lab count",
    "group": "labs",
-   "value": 55,
+   "value": 63,
    "source": "labs/*/lab-manifest.yaml"
   },
   {
    "name": "MongoDB labs",
    "group": "labs",
-   "value": 40,
+   "value": 45,
    "source": "manifests engine"
   },
   {
    "name": "Redis labs",
    "group": "labs",
-   "value": 8,
+   "value": 9,
    "source": "manifests engine"
   },
   {
    "name": "CouchDB labs",
    "group": "labs",
-   "value": 7,
+   "value": 9,
    "source": "manifests engine"
   },
   {
@@ -96,13 +96,13 @@
   {
    "name": "very hard labs",
    "group": "labs",
-   "value": 4,
+   "value": 8,
    "source": "manifests difficulty"
   },
   {
    "name": "insane labs",
    "group": "labs",
-   "value": 4,
+   "value": 8,
    "source": "manifests difficulty"
   },
   {
@@ -333,20 +333,20 @@
   {
    "name": "end-to-end lab tests",
    "group": "tests",
-   "value": 220,
-   "source": "tests/e2e/test_labs.py (220 passed)"
+   "value": 252,
+   "source": "tests/e2e/test_labs.py (252 passed)"
   },
   {
    "name": "shop unit tests",
    "group": "tests",
-   "value": 66,
+   "value": 75,
    "source": "services/shop/test/*.test.js"
   },
   {
    "name": "academy unit tests",
    "group": "tests",
-   "value": 261,
-   "source": "services/academy/tests/test_academy.py (261 passed, 0 skipped)"
+   "value": 285,
+   "source": "services/academy/tests/test_academy.py (285 passed, 0 skipped)"
   },
   {
    "name": "launcher tests",
@@ -375,8 +375,8 @@
   {
    "name": "whole test run",
    "group": "tests",
-   "value": 643,
-   "source": "./nexamart2 test: TOTAL: 643 passed, 0 failed, 0 skipped"
+   "value": 708,
+   "source": "./nexamart2 test: TOTAL: 708 passed, 0 failed, 0 skipped"
   },
   {
    "name": "validator unit tests",
@@ -387,8 +387,8 @@
   {
    "name": "all end-to-end tests",
    "group": "tests",
-   "value": 264,
-   "source": "tests/e2e (264 passed in the full ./nexamart2 test run)"
+   "value": 296,
+   "source": "tests/e2e (296 passed in the full ./nexamart2 test run)"
   }
  ]
 }

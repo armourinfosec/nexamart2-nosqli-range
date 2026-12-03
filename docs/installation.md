@@ -11,7 +11,7 @@ trusted, isolated lab network, see **Reaching the range from another machine** b
 | Docker Engine | **28 or newer**. The internal networks use `com.docker.network.bridge.gateway_mode_ipv4: isolated`, which older engines reject or ignore. `./nexamart2 up` checks the version and stops with a message if it is older. |
 | Docker Compose | The Compose plugin, v2 (`docker compose`, not the old `docker-compose`). |
 | Disk | About 2.5 GB for images (MongoDB, CouchDB, Redis, nginx and the two images built here), plus a few hundred MB of database volumes. |
-| Memory | About 1.5–2 GB in use once all 55 lab databases are prepared. The containers' memory limits add up to about 3 GB (MongoDB alone may use up to 1.5 GB). |
+| Memory | About 1.5–2 GB in use once all 63 lab databases are prepared. The containers' memory limits add up to about 3 GB (MongoDB alone may use up to 1.5 GB). |
 | CPU | Any modern CPU. The first start spends some time preparing the lab databases. |
 | Network | Internet access while the images are pulled and built (npm and pip downloads). None at run time. |
 | Host tools | A POSIX shell with `bash`, `curl`, `od` and `ip` (to check an address given to `up`) for the launcher. `ss` is used, if present, to detect busy ports. |
@@ -39,7 +39,7 @@ This:
 6. waits until NexaMart2 and the academy answer on the published address, then prints the URLs.
 
 The first build takes several minutes. When the containers are up, the validator prepares the **live store**
-first and then the **55 lab databases in the background** (MongoDB database, accounts, validators, indexes and
+first and then the **63 lab databases in the background** (MongoDB database, accounts, validators, indexes and
 seed for each, plus their Redis namespaces and the CouchDB Seller Hub databases). Lab cards in the academy show
 **Preparing** until their instance is ready; you can start with any lab that already shows its normal status.
 

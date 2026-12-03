@@ -18,7 +18,7 @@ def test_shop_selfcheck(base):
     if "secure" in base:
         assert d["build"] == "secure" and d["vulnerableModulesLoaded"] == 0
     else:
-        assert d["build"] == "vulnerable" and d["vulnerableModulesLoaded"] >= 55
+        assert d["build"] == "vulnerable" and d["vulnerableModulesLoaded"] >= 63
 
 
 @pytest.mark.parametrize("base", CONTROL)

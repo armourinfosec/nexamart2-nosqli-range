@@ -1,0 +1,42 @@
+{% extends "layout.njk" %}
+{% from "macros.njk" import csrfField, flash %}
+{% block content %}
+<p class="eyebrow">NexaMart2 Partners</p>
+<h1>Partner portal</h1>
+{% if not partner %}
+<p class="muted">Carriers and logistics partners: sign in with your partner service account (the one your integration
+  sends in its WS-Security header) to see your returns and notification rules.</p>
+{{ flash(null, error) }}
+<form method="post" action="/partners/portal" class="panel narrow" id="portal-login">{{ csrfField(csrf) }}
+  <label>Partner account <input name="username" autocomplete="username" placeholder="swiftship" required></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+  <button class="btn">Sign in</button>
+</form>
+{% else %}
+<p class="muted">Signed in as <b>{{ partner.name }}</b> ({{ partner.username }}).</p>
+<div class="grid two">
+  <section class="panel" id="notification-rule">
+    <h2>Notification rule</h2>
+    {% if rule %}
+    <p>Rule <b>{{ rule.name }}</b> matches an open return: <b id="rule-matches">{{ "yes" if rule.matches else "no" }}</b></p>
+    {% else %}
+    <p>No rule yet.</p>
+    {% endif %}
+    <p class="muted small">Set the rule with <code>SetNotificationRule</code> on the returns service
+      (<a href="/soap/ReturnsService?wsdl">/soap/ReturnsService</a>, SOAP 1.2 binding): a name and a <code>match</code> on
+      return fields, for example <code>&lt;status&gt;open&lt;/status&gt;</code> or <code>&lt;reason&gt;Wrong item&lt;/reason&gt;</code>.
+      We email you when a new return matches.</p>
+  </section>
+  <section class="panel">
+    <h2>Refund approvals</h2>
+    <p class="muted small">A return with a refund waits for its 8-character approval code (<code>refundApproval</code>),
+      which goes to the partner's finance contact. Approve it with <code>ApproveRefund</code> on the returns service.</p>
+  </section>
+</div>
+<section class="panel">
+  <h2>Your return authorisations</h2>
+  <table class="tbl" id="portal-returns"><thead><tr><th>RA</th><th>Status</th><th>Reason</th><th>Value</th><th>Created</th></tr></thead>
+  <tbody>{% for r in returns %}<tr><td>{{ r.raNumber }}</td><td>{{ r.status }}</td><td>{{ r.reason }}</td><td>{{ r.valueCents | money }}</td><td>{{ r.createdOn }}</td></tr>{% else %}<tr><td colspan="5" class="muted">No returns.</td></tr>{% endfor %}</tbody></table>
+</section>
+{% endif %}
+{% endblock %}

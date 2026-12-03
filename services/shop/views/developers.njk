@@ -36,6 +36,19 @@ curl -b 'nexamart2_sid=…' 'https://www.nexamart2.example/api/v2/me/pickups'</p
   --data-binary @track-shipment.xml 'https://www.nexamart2.example/soap/FulfilmentService'</pre>
 </section>
 
+<section class="panel dev-api" id="soap-returns">
+  <h2>Partner returns service (SOAP)</h2>
+  <p>For carriers and seller integrations: return authorisations, return labels and reprints, refund approvals,
+    label queues and consignment returns. Same conventions as the fulfilment service.</p>
+  <dl class="dev-facts">
+    <dt>Address</dt><dd><code>/soap/ReturnsService</code> on this site (SOAP 1.1 and SOAP 1.2)</dd>
+    <dt>Reference</dt><dd><a href="/soap/ReturnsService?wsdl">WSDL 1.1</a> (<code>/soap/ReturnsService?wsdl</code>, which imports its operations part)</dd>
+    <dt>Signing in</dt><dd>A WS-Security <code>UsernameToken</code> (PasswordText) in the SOAP Header, as for the fulfilment service.</dd>
+    <dt>Portal</dt><dd>Partners see their returns and notification rules in the <a href="/partners/portal">partner portal</a>.</dd>
+    <dt>Seller ERPs</dt><dd>Listing sync is on <code>/soap/SellerSyncService</code>: see Seller Hub, Integrations.</dd>
+  </dl>
+</section>
+
 <section class="panel dev-api" id="graphql">
   <h2>Marketplace API (GraphQL)</h2>
   <p>The API behind the <a href="/marketplace">Marketplace</a>: products, Seller Hub listings, trade price lists, launch

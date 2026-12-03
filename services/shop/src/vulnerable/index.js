@@ -58,4 +58,12 @@ module.exports = {
   'REST-INS-02': require('./restins02-onboarding'),
   'REST-INS-03': require('./restins03-lockers'),
   'REST-INS-04': require('./restins04-address-zone'),
+  'SOAP-VH-01': require('./soapvh01-encoded-criteria'),
+  'SOAP-VH-02': require('./soapvh02-label-where'),
+  'SOAP-VH-03': require('./soapvh03-console-session'),
+  'SOAP-VH-04': require('./soapvh04-begins-with'),
+  'SOAP-INS-01': require('./soapins01-notification-rule'),
+  'SOAP-INS-02': require('./soapins02-ops-analytics'),
+  'SOAP-INS-03': require('./soapins03-label-queues'),
+  'SOAP-INS-04': require('./soapins04-seller-sync'),
 };

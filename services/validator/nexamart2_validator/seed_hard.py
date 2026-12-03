@@ -197,6 +197,137 @@ def redis_rest_ins03(live: bool) -> list[tuple[str, dict]]:
     return out
 
 
+# ---------------------------------------------------------------------------------------------------- SOAP
+RA_PARTNERS = [("swiftship", 5), ("parcelwing", 4), ("keydesk", 3)]
+REASONS = ["Damaged in transit", "Wrong item", "Not as described", "No longer needed"]
+
+
+def _returns(h: HardData, seed_no: int, extra: dict | None = None) -> list[dict]:
+    """Return authorisations of three carrier partners (the learner is swiftship)."""
+    rng = random.Random(seed.SEED + seed_no)
+    rows = []
+    for partner, n in RA_PARTNERS:
+        for i in range(n):
+            rows.append({"_id": ObjectId(), "raNumber": f"RA-{rng.randrange(100000, 999999)}", "partner": partner,
+                         "status": rng.choice(["open", "received", "refunded"]) if i else "open",
+                         "reason": rng.choice(REASONS), "valueCents": rng.randrange(1500, 45000),
+                         "createdOn": (EPOCH - timedelta(days=rng.randrange(1, 60))).strftime("%Y-%m-%d"), **(extra or {})})
+    return h.add("return_auths", rows)
+
+
+def soap_vh01(h: HardData) -> None:
+    rows = _returns(h, 201)
+    h.targets["other_returns"] = [str(r["_id"]) for r in rows if r["partner"] != "swiftship"]
+
+
+MASTER_RA = "RA-KAD-0001"
+
+
+def soap_vh02(h: HardData) -> None:
+    """Return labels; the Key Accounts master label reprints any label with its 10-character authorisation code."""
+    rng = random.Random(seed.SEED + 202)
+    labels = [{"_id": ObjectId(), "raNumber": f"RA-{rng.randrange(100000, 999999)}", "partner": "swiftship",
+               "labelCode": code(8), "master": False} for _ in range(3)]
+    master = {"_id": ObjectId(), "raNumber": MASTER_RA, "partner": "keydesk", "labelCode": code(8), "master": True,
+              "authCode": code(10), "prepaidAccount": f"KAD-PREPAID-{secrets.randbelow(10 ** 8):08d}"}
+    h.add("return_labels", labels + [master])
+    h.targets["master_label"] = [str(master["_id"])]
+
+
+def soap_vh03(h: HardData, data: dict) -> None:
+    """Returns console sessions (issued to NexaMart2 operations staff by the returns console)."""
+    ops = next(p for p in data["partners"] if p["username"] == "nm2-ops")
+    h.add("console_sessions", [{"_id": ObjectId(), "user": "nm2-ops", "token": "cs_" + secrets.token_hex(16),
+                                "expiresAt": EPOCH + timedelta(days=3650)}])
+    _returns(h, 203)
+    h.targets["ops_partner"] = [str(ops["_id"])]
+
+
+CONSIGNMENT_RELEASE_ID = "S-1187:consign-02"
+
+
+def soap_vh04(h: HardData) -> None:
+    """Seller Hub listings (CouchDB) and Northwind's consignment with its 10-character release code."""
+    rng = random.Random(seed.SEED + 204)
+    for sid, name, prefix in (("S-1043", "Copperleaf Home", "CPL"), ("S-1187", "Northwind Pottery", "NWP"), ("S-1102", "Bluebird Ceramics", "BBC")):
+        for i in range(1, 4):
+            h.couch.append({"_id": f"{sid}:cat-{i:02d}", "type": "listing", "seller_id": sid, "seller_name": name,
+                            "sku": f"{prefix}-{100 + i * 7}", "title": rng.choice(seed.LISTING_ITEMS), "status": "live",
+                            "price": rng.randrange(1800, 16000) / 100})
+    h.couch.append({"_id": CONSIGNMENT_RELEASE_ID, "type": "listing", "seller_id": "S-1187", "seller_name": "Northwind Pottery",
+                    "sku": "NWP-CON-02", "title": "Consignment: stoneware mugs (48)", "status": "consignment", "price": 410.0,
+                    "release_code": code(10), "warehouse_bay": f"BAY-{secrets.randbelow(90) + 10}"})
+    h.targets["consignment_release"] = [CONSIGNMENT_RELEASE_ID]
+
+
+def soap_ins01(h: HardData) -> None:
+    """Open return authorisations; the Key Accounts refund waits for its 8-character approval code."""
+    rows = _returns(h, 205)
+    refund = next(r for r in rows if r["partner"] == "keydesk")
+    refund.update({"status": "open", "refundApproval": code(8), "refundCents": 184500,
+                   "settlementRef": f"KAD-SETTLE-{secrets.randbelow(10 ** 8):08d}"})
+    h.targets["refund_settlement"] = [str(refund["_id"])]
+
+
+def soap_ins02(h: HardData) -> None:
+    """The operations PIN (tickets for the returns console), carriers and refund accounts."""
+    _returns(h, 206)
+    h.add("ops_pins", [{"_id": ObjectId(), "username": "nm2-ops", "pin": f"{secrets.randbelow(10 ** 6):06d}"}])
+    h.add("carriers", [{"_id": ObjectId(), "partner": p, "name": n} for p, n in (("swiftship", "Swiftship Couriers"),
+                                                                                  ("parcelwing", "ParcelWing"),
+                                                                                  ("keydesk", "Key Accounts Courier Desk"))])
+    accounts = h.add("refund_accounts", [
+        {"_id": ObjectId(), "partner": "keydesk", "holder": "Key Accounts Courier Desk",
+         "account": f"GB{secrets.randbelow(90) + 10} KADC {secrets.randbelow(10 ** 6):06d} {secrets.randbelow(10 ** 8):08d}"},
+        {"_id": ObjectId(), "partner": "parcelwing", "holder": "ParcelWing",
+         "account": f"GB{secrets.randbelow(90) + 10} PWNG {secrets.randbelow(10 ** 6):06d} {secrets.randbelow(10 ** 8):08d}"}])
+    h.targets["refund_account"] = [str(accounts[0]["_id"])]
+
+
+KAD_LABEL = "label:KAD-PRIORITY:01"
+
+
+def redis_soap_ins03() -> list[tuple[str, dict]]:
+    """Return label queues: the learner's (SWIFT) and the Key Accounts priority queue. A label's reprint code is part
+    of a key name (`labelck:<queue>:<position>:<code>`), as the label printer indexes reprints."""
+    rng = random.Random(seed.SEED + 207)
+    out = []
+    for queue, n in (("SWIFT", 4), ("PWING", 3), ("KAD-PRIORITY", 2)):
+        for i in range(1, n + 1):
+            pos = f"{i:02d}"
+            reprint = code(8)
+            out.append((f"labelq:{queue}:{pos}", {"queue": queue, "position": pos, "ra": f"RA-{rng.randrange(100000, 999999)}",
+                                                  "status": "printed" if i % 2 else "waiting"}))
+            out.append((f"labelck:{queue}:{pos}:{reprint}", {"label": f"label:{queue}:{pos}"}))
+            out.append((f"label:{queue}:{pos}", {"id": f"label:{queue}:{pos}", "queue": queue, "position": pos,
+                                                 "prepaidAccount": f"{queue[:3]}-PREPAID-{secrets.randbelow(10 ** 8):08d}"}))
+    return out
+
+
+SYNC_SELLERS = (("S-1043", "Copperleaf Home", "CPL"), ("S-1187", "Northwind Pottery", "NWP"))
+
+
+def soap_ins04(h: HardData) -> None:
+    """Seller Hub listings with their integration ids, integration records and integration events (CouchDB)."""
+    rng = random.Random(seed.SEED + 208)
+    for sid, name, prefix in SYNC_SELLERS:
+        integration = f"{sid}:int-{secrets.token_hex(6)}"
+        h.couch.append({"_id": integration, "type": "integration", "seller_id": sid, "name": f"{name} ERP sync"})
+        for i in range(1, 4):
+            h.couch.append({"_id": f"{sid}:sync-{i:02d}", "type": "listing", "seller_id": sid, "seller_name": name,
+                            "sku": f"{prefix}-{200 + i * 3}", "title": rng.choice(seed.LISTING_ITEMS), "status": "live",
+                            "price": rng.randrange(1800, 16000) / 100, "integration_id": integration})
+        for i in range(1, 4):
+            h.couch.append({"_id": f"{sid}:evt-{i:02d}", "type": "integration_event", "kind": "delivery", "seller_id": sid,
+                            "integration_id": integration, "status": rng.choice(["delivered", "retrying"]),
+                            "event": rng.choice(["listing.updated", "order.created", "stock.changed"])})
+        signing = {"_id": f"{sid}:evt-signing", "type": "integration_event", "kind": "signing_key", "seller_id": sid,
+                   "integration_id": integration, "secret": "whsec_" + secrets.token_hex(16)}
+        h.couch.append(signing)
+        if sid == "S-1187":
+            h.targets["northwind_signing"] = [signing["_id"]]
+
+
 # ---------------------------------------------------------------------------------------------------- per lab
 def for_lab(lab: str, data: dict) -> HardData:
     """This instance's extra data. The live store gets the parts a normal visitor sees."""
@@ -216,10 +347,28 @@ def for_lab(lab: str, data: dict) -> HardData:
         h.targets["staff_parcel"] = ["parcel:" + STAFF_PARCEL]
     if lab in ("REST-INS-04", LIVE):
         rest_ins04(h, live)
+    if lab == "SOAP-VH-01":
+        soap_vh01(h)
+    if lab == "SOAP-VH-02":
+        soap_vh02(h)
+    if lab == "SOAP-VH-03":
+        soap_vh03(h, data)
+    if lab == "SOAP-VH-04":
+        soap_vh04(h)
+    if lab == "SOAP-INS-01":
+        soap_ins01(h)
+    if lab == "SOAP-INS-02":
+        soap_ins02(h)
+    if lab == "SOAP-INS-03":
+        h.targets["kad_label"] = [KAD_LABEL]
+    if lab == "SOAP-INS-04":
+        soap_ins04(h)
     return h
 
 
 def redis_for(lab: str) -> list[tuple[str, dict]]:
     if lab in ("REST-INS-03", LIVE):
         return redis_rest_ins03(lab == LIVE)
+    if lab == "SOAP-INS-03":
+        return redis_soap_ins03()
     return []

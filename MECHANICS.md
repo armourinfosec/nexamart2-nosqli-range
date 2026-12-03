@@ -23,10 +23,10 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 
 | Value | Setting | Source |
 |---|---|---|
-| Labs | 55 | labs/*/lab-manifest.yaml, nexamart2_validator/labs.py |
-| By engine | MongoDB 40 · Redis 8 · CouchDB 7 | manifests (`engine`) |
-| By difficulty | Beginner 13 · Intermediate 19 · Advanced 15 · Very Hard 4 · Insane 4 | manifests (`difficulty`) |
-| By category | operator 3 · auth 3 · boolean 2 · blind 2 · json-api 2 · aggregation 3 · second-order 2 · engine 5 · rest-api 17 · soap-api 8 · graphql-api 8 | manifests (`category`) |
+| Labs | 63 | labs/*/lab-manifest.yaml, nexamart2_validator/labs.py |
+| By engine | MongoDB 45 · Redis 9 · CouchDB 9 | manifests (`engine`) |
+| By difficulty | Beginner 13 · Intermediate 19 · Advanced 15 · Very Hard 8 · Insane 8 | manifests (`difficulty`) |
+| By category | operator 3 · auth 3 · boolean 2 · blind 2 · json-api 2 · aggregation 3 · second-order 2 · engine 5 · rest-api 17 · soap-api 16 · graphql-api 8 | manifests (`category`) |
 | API labs by technique | REST: operator 2 · json-api 1 · aggregation 1 · second-order 1 · engine 2 · boolean 1 · blind 1; SOAP: operator 2 · auth 1 · aggregation 1 · second-order 1 · engine 2 · blind 1; GraphQL: json-api 1 · operator 1 · boolean 1 · engine 1 · auth 1 · second-order 1 · aggregation 1 · blind 1 | manifests (`technique`) |
 | Primary CWE | CWE-943 on every lab (no SQL, so no CWE-89) | manifests (`cwe.primary`) |
 | Server-side JavaScript labs | 3 (BOOL-02, BLIND-02, SEC-01) | services/shop/src/vulnerable/*.js (`usesServerSideJs`) |
@@ -98,9 +98,9 @@ decision from PLAN.md (approved) or a measurement taken while building, and each
 
 | Suite | Tests | Source |
 |---|---|---|
-| End-to-end lab regression (55 labs × benign, exploit vulnerable, exploit secure, reset) | 220 | tests/e2e/test_labs.py (220 passed) |
-| Shop units (node:test) | 66 | services/shop/test/*.test.js (66 passed) |
-| Academy units (pytest) | 261 | services/academy/tests/test_academy.py (261 passed, 0 skipped) |
+| End-to-end lab regression (63 labs × benign, exploit vulnerable, exploit secure, reset) | 252 | tests/e2e/test_labs.py (252 passed) |
+| Shop units (node:test) | 75 | services/shop/test/*.test.js (75 passed) |
+| Academy units (pytest) | 285 | services/academy/tests/test_academy.py (285 passed, 0 skipped) |
 | Launcher: address switch and test counting (unittest, host) | 25 | tests/launcher/*.py (25 passed) |
 | Self-test steps (tests/selftest.py, in the test copy) | 6 | ./nexamart2 test (6 passed) |
 | Solve pill on the first launch only, gone once picked (host Chromium, test copy) | 4 | tests/host/test_solve_pill_browser.py (4 passed) |

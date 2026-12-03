@@ -1,16 +1,22 @@
 'use strict';
 // The pages that go with the Very Hard and Insane REST labs (PLAN.md §13): robots.txt, the payroll report (finance
 // managers), partner onboarding and its integration kit, pickup lockers, and the delivery options of an account.
-// Their API routes are in features/api-hard.js.
+// Their API routes are in features/api-hard.js. The pages of the Very Hard and Insane SOAP labs follow: the partner
+// portal, the returns console, label reprints and the Seller Hub's integrations (services in features/soap-returns.js).
+const crypto = require('crypto');
 const express = require('express');
 const config = require('../config');
 const { observe } = require('../observe');
 const V = require('../validation');
-const { requireUser, requireRole } = require('../context');
+const U = require('../util');
+const { requireUser, requireRole, ensureSession, saveSession } = require('../context');
 const hard = require('./api-hard');
+const returns = require('./soap-returns');
 
 const router = express.Router();
 const opts = () => ({ maxTimeMS: config.maxQueryMs });
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
+const sameText = (a, b) => typeof a === 'string' && typeof b === 'string' && crypto.timingSafeEqual(sha(a), sha(b));
 
 router.get('/robots.txt', (req, res) => {
   res.type('text/plain').send([
@@ -79,6 +85,91 @@ router.get('/account/delivery', requireUser('customer'), async (req, res) => {
   const addresses = [];
   for (const row of rows) addresses.push({ address: row.address, zone: row.zone, delivery: await hard.deliveryFor(req, row.zone) });
   res.render('hard/delivery.njk', { title: 'Delivery options | NexaMart2', addresses });
+});
+
+// ------------------------------------------------------------------ the partner portal (SOAP-INS-01)
+// Partners sign in with their partner service account. The portal lists their return authorisations and says whether
+// the notification rule they set with SetNotificationRule matches an open return.
+const PORTAL = 'Partner portal | NexaMart2 Partners';
+
+async function portalPartner(req) {
+  const id = req.session && req.session.data ? req.session.data.partnerPortal : null;
+  if (typeof id !== 'string' || !/^[0-9a-f]{24}$/.test(id)) return null;
+  return req.db.collection('partners').findOne({ _id: U.oid(id), active: true }, opts());
+}
+
+router.get('/partners/portal', async (req, res) => {
+  const partner = await portalPartner(req);
+  if (!partner) return res.render('hard/partner-portal.njk', { title: PORTAL, partner: null });
+  const mine = await req.db.collection('return_auths').find({ partner: { $eq: partner.username } }, opts())
+    .sort({ createdOn: -1 }).limit(20).toArray();
+  const rule = await returns.ruleMatchesFor(req, partner);
+  return res.render('hard/partner-portal.njk', { title: PORTAL, partner, returns: mine, rule });
+});
+
+router.post('/partners/portal', async (req, res) => {
+  const b = req.body || {};
+  const username = typeof b.username === 'string' ? b.username.trim() : '';
+  const password = typeof b.password === 'string' ? b.password : '';
+  const p = /^[a-z0-9-]{3,32}$/.test(username) && password && password.length <= 128
+    ? await req.db.collection('partners').findOne({ username: { $eq: username }, active: true }, opts()) : null;
+  if (!p || !sameText(p.wsPassword, password)) {
+    return res.status(401).render('hard/partner-portal.njk', { title: PORTAL, partner: null,
+      error: 'That partner account and password do not match.' });
+  }
+  await ensureSession(req, res);
+  await saveSession(req, { data: { ...(req.session.data || {}), partnerPortal: String(p._id) } });
+  return res.redirect(303, '/partners/portal');
+});
+
+// ------------------------------------------------------------------ the returns console (SOAP-INS-02)
+router.get('/ops/returns', async (req, res) => {
+  const ticket = await returns.opsTicket(req.db, typeof req.query.ticket === 'string' ? req.query.ticket : '');
+  return res.status(ticket ? 200 : 401).render('hard/ops-returns.njk', { title: 'Returns console | NexaMart2 Operations', ticket });
+});
+
+// ------------------------------------------------------------------ label reprints (SOAP-INS-03)
+const REPRINT = 'Reprint a return label | NexaMart2 Partners';
+
+router.get('/returns/labels/reprint', (req, res) => res.render('hard/label-reprint.njk', { title: REPRINT }));
+
+router.post('/returns/labels/reprint', async (req, res) => {
+  const b = req.body || {};
+  let queue; let position; let checksum;
+  try {
+    queue = V.text(b.queue, { max: 16, pattern: /^[A-Z][A-Z-]{1,15}$/ });
+    position = V.text(b.position, { max: 2, pattern: /^[0-9]{2}$/ });
+    checksum = V.text(b.checksum, { max: 8, min: 8, pattern: /^[A-Z0-9]{8}$/ });
+  } catch (e) {
+    if (!(e instanceof V.BadInput)) throw e;
+    return res.status(400).render('hard/label-reprint.njk', { title: REPRINT,
+      error: 'Enter the queue, the two-digit position and the 8-character reprint checksum printed on the label.' });
+  }
+  const r = await req.inst.dropsClient();
+  const ns = returns.labelNs(req);
+  const ck = await returns.hashOf(r, `${ns}:labelck:${queue}:${position}:${checksum}`);
+  const label = typeof ck.label === 'string' && /^label:[A-Z][A-Z-]{1,15}:[0-9]{2}$/.test(ck.label) ? await returns.hashOf(r, `${ns}:${ck.label}`) : null;
+  if (!label || !label.id) {
+    return res.status(403).render('hard/label-reprint.njk', { title: REPRINT, error: 'No queued label matches that checksum.' });
+  }
+  await observe(req, { feature: 'returns.labels.reprint', ids: [label.id] });
+  return res.render('hard/label-reprint.njk', { title: REPRINT, label });
+});
+
+// ------------------------------------------------------------------ Seller Hub integrations (SOAP-INS-04)
+router.get('/seller/integrations', requireUser('seller'), async (req, res) => {
+  const couch = req.inst.couch;
+  const integrations = [];
+  try {
+    const out = await couch.post(`/${couch.db}/_partition/${encodeURIComponent(req.user.sellerId)}/_find`,
+      { selector: { type: 'integration' }, limit: 10 });
+    for (const i of out.docs || []) integrations.push({ id: i._id, name: i.name, events: await returns.integrationEvents(req, i, req.user, undefined) });
+  } catch (e) {
+    if (e.status !== 502) throw e;
+  }
+  const erp = await req.db.collection('partners').findOne({ sellerId: { $eq: req.user.sellerId }, role: 'seller', active: true }, opts());
+  res.render('seller/integrations.njk', { title: 'Integrations | Seller Hub', integrations,
+    erp: erp ? { username: erp.username, password: erp.wsPassword } : null });
 });
 
 module.exports = router;

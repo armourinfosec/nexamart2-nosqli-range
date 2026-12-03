@@ -1,0 +1,33 @@
+{% extends "layout.njk" %}
+{% block content %}
+<p class="eyebrow">NexaMart2 Operations</p>
+<h1>Returns console</h1>
+{% if not ticket %}
+<div class="panel"><p>A returns console ticket is required. Operations staff get one from <code>IssueOpsTicket</code>
+  (returns service, operations part: <a href="/soap/ReturnsService?wsdl=ops">/soap/ReturnsService?wsdl=ops</a>) with their
+  account and six-digit PIN.</p></div>
+{% else %}
+<p class="muted">Ticket for <b>{{ ticket.username }}</b>, valid until {{ ticket.expiresAt.toISOString() }}.</p>
+<section class="panel" id="analytics-help">
+  <h2>Returns analytics</h2>
+  <p>Send <code>RunReturnsAnalytics</code> with your ticket and up to six <code>&lt;stage&gt;</code> elements in
+    <code>&lt;stages&gt;</code>. Stages are described by their attributes:</p>
+  <table class="tbl"><thead><tr><th>Stage</th><th>Attributes</th><th>Does</th></tr></thead><tbody>
+    <tr><td><code>match</code></td><td>the status as text</td><td>keeps the returns with that status</td></tr>
+    <tr><td><code>group</code></td><td><code>by</code>: partner, status or reason</td><td>counts the returns and sums their value</td></tr>
+    <tr><td><code>limit</code></td><td><code>n</code> (up to 50)</td><td>keeps the first rows</td></tr>
+    <tr><td><code>lookup</code></td><td><code>from="carriers"</code></td><td>joins each return's carrier record</td></tr>
+  </tbody></table>
+  <h3>Data sources</h3>
+  <ul>
+    <li><code>return_auths</code>: the return authorisations, the input of every pipeline.</li>
+    <li><code>carriers</code>: the carrier records, for lookups.</li>
+    <li>Refund bank details (<code>refund_accounts</code>) are finance data and stay out of analytics.</li>
+  </ul>
+  <pre class="dev-code">&lt;RunReturnsAnalytics xmlns="urn:nexamart2:returns:2021:ops"&gt;
+  &lt;ticket&gt;{{ ticket._id }}&lt;/ticket&gt;
+  &lt;stages&gt;&lt;stage type="match"&gt;open&lt;/stage&gt;&lt;stage type="group" by="partner"/&gt;&lt;/stages&gt;
+&lt;/RunReturnsAnalytics&gt;</pre>
+</section>
+{% endif %}
+{% endblock %}

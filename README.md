@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/banner.png" alt="NexaMart2 NoSQLi Range — 55 hands-on NoSQL injection labs on MongoDB, Redis and CouchDB in a realistic marketplace, each with a patched build to compare" width="100%">
+  <img src=".github/banner.png" alt="NexaMart2 NoSQLi Range — 63 hands-on NoSQL injection labs on MongoDB, Redis and CouchDB in a realistic marketplace, each with a patched build to compare" width="100%">
 </p>
 
 # NexaMart2 NoSQLi Range
@@ -49,7 +49,7 @@ about 1.5–2 GB of free RAM, and internet access while the images build. See
 ./nexamart2 down      # stop and remove containers, networks, volumes and the range's images
 ```
 
-On the first start the validator prepares the live store and then the 55 lab databases in the background. Lab
+On the first start the validator prepares the live store and then the 63 lab databases in the background. Lab
 cards show **Preparing** until their instance is ready.
 
 Learner accounts (all synthetic; each lab page says which one to use):
@@ -200,12 +200,20 @@ solution script (Python 3 with `requests`) that the regression test runs as it i
 | REST-INS-02 | Partner onboarding to production | REST | Insane | JSON APIs (authentication bypass + JSON APIs) | MongoDB 8.0 |
 | REST-INS-03 | The staff locker | REST | Insane | Database-specific: Redis (Redis + boolean-based) | Redis 8.2 (`SCAN MATCH`) |
 | REST-INS-04 | The depot's gate code | REST | Insane | Second-order (second-order + blind) | MongoDB 8.0 |
+| SOAP-VH-01 | Encoded criteria | SOAP | Very Hard | Operator injection | MongoDB 8.0 |
+| SOAP-VH-02 | Fault or no fault | SOAP | Very Hard | Blind | MongoDB 8.0 (`$where`) |
+| SOAP-VH-03 | The console session header | SOAP | Very Hard | Authentication bypass | MongoDB 8.0 |
+| SOAP-VH-04 | Begins with | SOAP | Very Hard | Database-specific: CouchDB | CouchDB 3.5 Mango |
+| SOAP-INS-01 | A notification rule that answers | SOAP | Insane | Second-order (second-order + boolean-based) | MongoDB 8.0 |
+| SOAP-INS-02 | The ops ticket | SOAP | Insane | Aggregation (authentication bypass + aggregation) | MongoDB 8.0 |
+| SOAP-INS-03 | Priority labels | SOAP | Insane | Database-specific: Redis (Redis + blind) | Redis 8.2 (`SCAN MATCH`) |
+| SOAP-INS-04 | Seller sync | SOAP | Insane | Operator injection (operator injection + JSON APIs) | CouchDB 3.5 Mango |
 
-55 labs: 40 on MongoDB, 8 on Redis, 7 on CouchDB · 13 Beginner, 19 Intermediate, 15 Advanced, 4 Very Hard,
-4 Insane · every lab is CWE-943. The 22 labs above the API labs keep their own mix (18/2/2 engines, 5/10/7 levels); the 9 REST API labs
+63 labs: 45 on MongoDB, 9 on Redis, 9 on CouchDB · 13 Beginner, 19 Intermediate, 15 Advanced, 8 Very Hard,
+8 Insane · every lab is CWE-943. The 22 labs above the API labs keep their own mix (18/2/2 engines, 5/10/7 levels); the 9 REST API labs
 are 3 Beginner, 3 Intermediate and 3 Advanced, the 8 SOAP API labs 3, 3 and 2, the 8 GraphQL API labs 2, 3 and 3.
 Each API lab names the technique it uses, the 25 of them use all eight categories above as techniques, and each
-API reaches MongoDB, Redis and CouchDB. The 8 Very Hard and Insane REST labs are 4 Very Hard and 4 Insane. Routes, parameters, objectives and completion conditions are in the
+API reaches MongoDB, Redis and CouchDB. The Very Hard and Insane labs are 4 Very Hard and 4 Insane per API type, REST and SOAP so far. Routes, parameters, objectives and completion conditions are in the
 [lab catalogue](docs/lab-catalog.md).
 
 Each lab has a manifest (`labs/<LAB-ID>/lab-manifest.yaml`) with its scenario, objective, prerequisites,
@@ -222,6 +230,7 @@ NexaMart2's own APIs, on NexaMart2's port (8680) through the same gateway; no ot
 |---|---|---|---|
 | REST, the app API | `http://127.0.0.1:8680/api/v2` (the retired `/api/v1` still answers in REST-02) | OpenAPI 3.1 at `/api/v2/openapi.json` | Footer link **Developers** (`/developers`) |
 | SOAP, the partner fulfilment service (SOAP 1.1 and 1.2) | `http://127.0.0.1:8680/soap/FulfilmentService` | WSDL 1.1 at `/soap/FulfilmentService?wsdl` | **Developers** page, section "Partner fulfilment service" |
+| SOAP, the partner returns service (SOAP 1.1 and 1.2; Very Hard and Insane SOAP labs) | `http://127.0.0.1:8680/soap/ReturnsService`; `/soap/SellerSyncService` for seller ERPs | WSDL 1.1 at `/soap/ReturnsService?wsdl` (imports `?wsdl=ops`), `/soap/SellerSyncService?wsdl` | **Developers** page, section "Partner returns service"; Seller Hub > Integrations |
 | GraphQL, the marketplace API | `http://127.0.0.1:8680/graphql` (introspection on, batches of operations); `/graphql/app`, the mobile app's endpoint (introspection off) | introspection | Footer link **Marketplace** (`/marketplace`), whose page calls both; **Developers** page |
 
 The API uses the shop's session: sign in on the website and send its cookies (`nexamart2_lab`, `nexamart2_build`,
@@ -309,14 +318,14 @@ Last full run (`./nexamart2 test`, ALL TEST SUITES PASSED):
 |---|---|
 | Compose and binding checks (`tools/verify_compose.py`, host) | 1 passed |
 | Launcher: address switch and test counting (`tests/launcher`, host, standard library) | 25 passed |
-| Shop units (`node:test`, offline) | 66 passed |
+| Shop units (`node:test`, offline) | 75 passed |
 | Validator units (pytest, offline) | 12 passed |
-| Academy units (pytest, offline) | 261 passed |
-| End-to-end: 55 labs × 4 checks, business workflows, isolation, branding, manifests, solve notification | 264 passed (220 of them lab checks) |
+| Academy units (pytest, offline) | 285 passed |
+| End-to-end: 63 labs × 4 checks, business workflows, isolation, branding, manifests, solve notification | 296 passed (252 of them lab checks) |
 | Self-test (`tests/selftest.py`: move, act, hud, secure, reset, isolation) | 6 passed |
 | Solve pill on the first launch only, gone once picked (`tests/host/test_solve_pill_browser.py`, host Chromium, test copy) | 4 passed |
 | Solve switch survives restarts, stop/up and reset (`tests/host/test_solve_switch_restarts.py`, test copy) | 4 passed |
-| **TOTAL** | **643 passed, 0 failed, 0 skipped** |
+| **TOTAL** | **708 passed, 0 failed, 0 skipped** |
 
 ## Scope and limitations
 

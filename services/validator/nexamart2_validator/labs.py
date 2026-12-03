@@ -92,6 +92,14 @@ LABS: dict[str, LabSpec] = {s.id: s for s in [
     LabSpec("REST-INS-02", "Partner onboarding to production", "mongodb", "/", "api.v2.partners.sandbox.orders", "target_documents_returned"),
     LabSpec("REST-INS-03", "The staff locker", "redis", "/", "lockers.open", "target_documents_returned"),
     LabSpec("REST-INS-04", "The depot's gate code", "mongodb", "/", "api.v2.depots.collection", "target_documents_returned"),
+    LabSpec("SOAP-VH-01", "Encoded criteria", "mongodb", "/developers", "soap.returns.find", "target_documents_returned"),
+    LabSpec("SOAP-VH-02", "Fault or no fault", "mongodb", "/developers", "soap.returns.reprint", "target_documents_returned"),
+    LabSpec("SOAP-VH-03", "The console session header", "mongodb", "/developers", "soap.returns.console", "target_documents_returned"),
+    LabSpec("SOAP-VH-04", "Begins with", "couchdb", "/developers", "soap.returns.consignment.release", "target_documents_returned"),
+    LabSpec("SOAP-INS-01", "A notification rule that answers", "mongodb", "/", "soap.returns.refund.approve", "target_documents_returned"),
+    LabSpec("SOAP-INS-02", "The ops ticket", "mongodb", "/", "soap.returns.analytics", "target_documents_returned"),
+    LabSpec("SOAP-INS-03", "Priority labels", "redis", "/", "returns.labels.reprint", "target_documents_returned"),
+    LabSpec("SOAP-INS-04", "Seller sync", "couchdb", "/", "api.v2.seller.integrations.events", "target_documents_returned"),
 ]}
 
 LAB_IDS = list(LABS)

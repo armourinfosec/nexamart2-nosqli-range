@@ -1,0 +1,24 @@
+{% extends "seller/layout.njk" %}
+{% block seller %}
+<h1>Integrations</h1>
+<div class="panel">
+  <h3>ERP sync (SOAP)</h3>
+  <p>Your ERP reads your listings from the seller sync service: <a href="/soap/SellerSyncService?wsdl">/soap/SellerSyncService?wsdl</a>
+    (<code>PullListings</code>, SOAP 1.1 and 1.2).</p>
+  {% if erp %}<p id="erp-account">Sync account <code>{{ erp.username }}</code> · password <code>{{ erp.password }}</code></p>{% endif %}
+  <p class="muted small">Your ERP signs in with the sync account in a WS-Security <code>UsernameToken</code> (PasswordText).</p>
+</div>
+{% for i in integrations %}
+<div class="panel integration" data-integration="{{ i.id }}">
+  <h3>{{ i.name }}</h3>
+  <p>Integration id <code>{{ i.id }}</code></p>
+  <h4>Webhook deliveries</h4>
+  <table class="tbl"><thead><tr><th>Event</th><th>Status</th></tr></thead>
+  <tbody>{% for e in i.events %}<tr><td>{{ e.event }}</td><td>{{ e.status }}</td></tr>{% else %}<tr><td colspan="2" class="muted">No deliveries.</td></tr>{% endfor %}</tbody></table>
+  <p class="muted small">Search deliveries from your tools: <code>POST /api/v2/seller/integrations/{{ i.id }}/events/search</code>
+    with <code>{"filter": {"status": "retrying"}}</code> (status is delivered or retrying).</p>
+</div>
+{% else %}
+<div class="panel"><p class="muted">No integrations yet.</p></div>
+{% endfor %}
+{% endblock %}

@@ -9,7 +9,7 @@ Every lab instance and the live store get the same NexaMart2 data, generated det
 | Database | Account | Contents |
 |---|---|---|
 | `nm2_live` | `shop_live` (`readWrite` on it) | The live store (no lab bound) |
-| `nm2_lab_<lab>` × 55 (for example `nm2_lab_opr01`) | `lab_<lab>` (`readWrite` on it), new password per reset | One full copy of NexaMart2 per lab instance |
+| `nm2_lab_<lab>` × 63 (for example `nm2_lab_opr01`) | `lab_<lab>` (`readWrite` on it), new password per reset | One full copy of NexaMart2 per lab instance |
 | `nm2_lab_agg03` | also `lab_agg03_analytics` (custom role: `find` on `orders`, `order_items`, `products`) | Used by the patched build's analytics |
 | `nm2_training` | validator only | `lab_state`, `progress`, `activity` (capped), `observations` (capped), `tickets` (TTL), `meta` |
 

@@ -270,6 +270,30 @@ router.post('/api/v2/seller/listings/transfer', handle(async (req) => {
     status: 'transfer requested', note: 'The listing moves to your shop when the current seller confirms.' } };
 }));
 
+// ================================================================== SOAP-INS-04: integration webhook deliveries
+// The second step of the seller sync chain (the first is PullListings, features/soap-returns.js). The scope (delivery
+// events of the caller's own seller id) is set in integrationEvents, region NM2:SOAP-INS-04 secure.
+router.post('/api/v2/seller/integrations/:id/events/search', handle(async (req) => {
+  const u = signedIn(req, 'seller');
+  const body = wantJson(req);
+  const id = V.text(req.params.id, { max: 24, pattern: /^S-[0-9]{4}:int-[0-9a-f]{12}$/, message: 'Unknown integration.' });
+  const couch = req.inst.couch;
+  let events;
+  try {
+    const found = await couch.post(`/${couch.db}/_partition/${encodeURIComponent(id.split(':')[0])}/_find`,
+      { selector: { type: 'integration', _id: { $eq: id } }, limit: 1 });
+    const integration = (found.docs || [])[0];
+    if (!integration) throw new HttpError(404, 'Unknown integration.');
+    events = await require('./soap-returns').integrationEvents(req, integration, u, body.filter);
+  } catch (e) {
+    if (e instanceof TypeError) throw new V.BadInput(e.message);
+    if (e.status === 502) throw new HttpError(400, 'The search could not be run.');
+    throw e;
+  }
+  await observe(req, { feature: 'api.v2.seller.integrations.events', ids: events.map((d) => d._id) });
+  return { body: { events: events.map(({ _rev, type, ...rest }) => ({ ...rest, id: rest._id })) } };
+}));
+
 // ================================================================== REST-INS-01: device check and the payroll report
 const DEVICE_TOKEN = /^dt_[0-9a-f]{40}$/;
 const COMPARE = ['payroll_runs_2025', 'payroll_budget'];
